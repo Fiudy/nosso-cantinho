@@ -11,7 +11,7 @@ function decodeBase64Url(value: string) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 
-export function PushManager() {
+export function PushManager({ onChange }: { onChange?: () => void } = {}) {
   const supabase = useMemo(() => createClient(), []);
   const [state, setState] = useState<'idle' | 'busy' | 'enabled' | 'unsupported' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -71,6 +71,7 @@ export function PushManager() {
 
       setState('enabled');
       setMessage('Pronto! Este dispositivo poderá receber seus lembretes.');
+      onChange?.();
     } catch (error) {
       setState('error');
       setMessage(error instanceof Error ? error.message : 'Não foi possível ativar as notificações.');
@@ -95,6 +96,7 @@ export function PushManager() {
       }
       setState('idle');
       setMessage('Lembretes desativados neste dispositivo.');
+      onChange?.();
     } catch (error) {
       setState('error');
       setMessage(error instanceof Error ? error.message : 'Não foi possível desativar os lembretes.');

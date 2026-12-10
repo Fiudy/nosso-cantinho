@@ -4,16 +4,16 @@ import { Cantinho } from '@/components/Cantinho';
 import { SignIn } from "@/components/SignIn";
 
 import { briefRecipes } from '@/lib/brief-recipes';
-import { pages, recipeSlug, tabs } from '@/lib/screens';
+import { pages, recipeSlug, screenTitles, tabs } from '@/lib/screens';
 
 const sectionAuth = (path: string) => path === "/login" || path === "/cadastro";
 type Props = { params: Promise<{ screen?: string[] }>; searchParams: Promise<{ tab?: string }> };
-const titles: Record<string,string> = { receitas: 'Receitas', agua: 'Água', compras: 'Lista de compras', perfil: 'Meu perfil', login: 'Entrar', cadastro: 'Criar conta', favoritos: 'Favoritos', notificacoes: 'Notificações', preferencias: 'Preferências alimentares' };
 export async function generateMetadata({params}: Props): Promise<Metadata> {
   const [section, slug] = (await params).screen ?? [];
-  return { title: briefRecipes.find((item) => recipeSlug(item.title) === slug)?.title ?? titles[section] ?? 'Saúde a dois',
-    alternates: { canonical: section ? '/' + [section, slug].filter(Boolean).join('/') : '/' },
-    ...(section === 'login' || section === 'cadastro' ? { robots: { index: false, follow: false } } : {}) };
+  const pathname = '/' + [section, slug].filter(Boolean).join('/');
+  return { title: briefRecipes.find((item) => recipeSlug(item.title) === slug)?.title ?? screenTitles[pathname] ?? 'Saúde a dois',
+    alternates: { canonical: pathname },
+    ...(['/login', '/cadastro', '/perfil', '/compras', '/preferencias', '/privacidade', '/dispositivos', '/notificacoes', '/favoritos', '/planejamento', '/agua', '/agua/meta', '/agua/historico', '/casal', '/casal/progresso'].includes(pathname) ? { robots: { index: false, follow: false } } : {}) };
 }
 export default async function Page({params, searchParams}: Props) {
   const parts = (await params).screen ?? [];

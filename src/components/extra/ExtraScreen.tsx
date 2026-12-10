@@ -1,0 +1,53 @@
+import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowLeft, CalendarDays, Leaf } from 'lucide-react';
+import type { useHydration } from '@/hooks/useHydration';
+import type { ExtraPage } from '@/lib/screens';
+import { WeeklyPlan } from './WeeklyPlan';
+import { NutritionLookup } from './NutritionLookup';
+import { Goal, History } from './HydrationScreens';
+import { Couple, CoupleProgress, Devices, Privacy } from './HouseholdScreens';
+import { BrandIcon } from '@/components/BrandIcon';
+import type { BrandIconName } from '@/components/BrandIcon';
+
+const intro: Record<ExtraPage,{title:string; kicker:string; summary:string; illustration:string; back:string; icon:BrandIconName}> = {
+  '/planejamento': {title:'Planejamento semanal', kicker:'À MESA', summary:'Escolham o almoço e o jantar da semana, um dia de cada vez.', illustration:'planning', back:'/receitas', icon:'recipes'},
+  '/alimentos': {title:'Alimentos e nutrição', kicker:'ESCOLHAS DO DIA', summary:'Consulte um ingrediente ou confira um produto pelo código de barras.', illustration:'cooking', back:'/receitas', icon:'habits'},
+  '/agua/historico': {title:'Histórico de água', kicker:'UM COPO DE CADA VEZ', summary:'Veja os copos que você registrou. Esses dados são seus.', illustration:'drinking', back:'/agua', icon:'water'},
+  '/agua/meta': {title:'Meta de hidratação', kicker:'NO SEU RITMO', summary:'Defina quanto você quer acompanhar por dia, sem pressão.', illustration:'bottle', back:'/agua', icon:'water'},
+  '/casal': {title:'Nosso espaço', kicker:'VIDA A DOIS', summary:'Um convite conecta as contas. Cada pessoa continua com seu próprio acesso.', illustration:'couple', back:'/perfil', icon:'heart'},
+  '/casal/progresso': {title:'Progresso do casal', kicker:'PEQUENOS PASSOS', summary:'Vejam como andam as refeições e a lista de compras em conjunto.', illustration:'celebrating', back:'/casal', icon:'habits'},
+  '/privacidade': {title:'Privacidade', kicker:'CADA UM COM SEU ESPAÇO', summary:'Entenda o que é individual e o que aparece para os dois.', illustration:'mini', back:'/perfil', icon:'profile'},
+  '/dispositivos': {title:'Dispositivos', kicker:'LEMBRETES', summary:'Veja onde seus avisos estão ativos e configure este aparelho.', illustration:'couple-water', back:'/notificacoes', icon:'bell'},
+};
+
+export function ExtraScreen({path, hydration}: {path: ExtraPage; hydration:ReturnType<typeof useHydration>}) {
+  const info = intro[path];
+  return <>
+    <header className="brief-top nc-top nc-extra-top">
+      <Link href={info.back} aria-label="Voltar"><ArrowLeft size={22} /></Link>
+      <h1><BrandIcon name={info.icon} />{info.title}</h1><span />
+    </header>
+    <div className="brief-body nc-extra-body">
+      <div className="nc-extra-hero">
+        <div><p className="nc-eyebrow">{info.kicker}</p><h2>{info.summary}</h2></div>
+        <Image src={`/assets/brief/${info.illustration}.webp`} width={152} height={120} alt="" />
+      </div>
+      {path === '/planejamento' && <WeeklyPlan />}
+      {path === '/alimentos' && <NutritionLookup />}
+      {path === '/agua/historico' && <History hydration={hydration} />}
+      {path === '/agua/meta' && <Goal hydration={hydration} />}
+      {path === '/casal' && <Couple account={hydration} />}
+      {path === '/casal/progresso' && <CoupleProgress account={hydration} />}
+      {path === '/privacidade' && <Privacy />}
+      {path === '/dispositivos' && <Devices account={hydration} />}
+    </div>
+  </>;
+}
+
+export function RecipeShortcuts() {
+  return <div className="nc-shortcuts">
+    <Link href="/planejamento"><CalendarDays size={20} /><span>Planejar a semana</span><span aria-hidden="true">›</span></Link>
+    <Link href="/alimentos"><Leaf size={20} /><span>Consultar alimentos</span><span aria-hidden="true">›</span></Link>
+  </div>;
+}

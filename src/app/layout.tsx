@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './visual.css';
+import './extra.css';
 
 export const metadata: Metadata = {
   title: { default: 'Nosso Cantinho · Saúde a dois', template: '%s · Nosso Cantinho' },
