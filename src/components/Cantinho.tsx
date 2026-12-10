@@ -8,11 +8,13 @@ import type { BrandIconName } from '@/components/BrandIcon';
 import { activeTab, isExtraPage, recipeSlug, tabs } from '@/lib/screens';
 import type { Tab } from '@/lib/screens';
 import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Heart, Home, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
-import { createClient } from '@/lib/supabase';
+import { closeAccountSession } from '@/lib/backend/auth';
 import { useHydration } from '@/hooks/useHydration';
 import { ExtraScreen, RecipeShortcuts } from '@/components/extra/ExtraScreen';
 import { PushManager } from '@/components/PushManager';
 import { SharedShoppingList } from '@/components/SharedShoppingList';
+import { useFirebaseBackend } from '@/lib/backend/firebase';
+import { FirebaseShopping } from '@/components/extra/FirebaseSpace';
 import { FoodPreferences } from '@/components/FoodPreferences';
 import { briefRecipes } from '@/lib/brief-recipes';
 
@@ -85,10 +87,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
     setSigningOut(true);
     setProfileMessage('');
     try {
-      const client = createClient();
-      if (!client) throw new Error('missing auth');
-      const { error } = await client.auth.signOut();
-      if (error) throw error;
+      await closeAccountSession();
       router.replace('/');
     } catch {
       setProfileMessage('Não foi possível sair. Tente novamente.');
@@ -204,7 +203,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Lembrete de hidratação</b><small>Ajustar notificações</small></span><ChevronRight /></Link>
         </div>
       </>}
-      {!extraPage && tab === 'shopping' && <>{titlebar('Lista de compras', 'cart')}<div className="brief-body brief-shopping"><SharedShoppingList />{!hydration.userId && <div className="brief-shopping-access"><Art name="planning" width={130} height={108} /><button className="brief-green" onClick={login}>Entrar na minha conta</button></div>}</div></>}
+      {!extraPage && tab === 'shopping' && <>{titlebar('Lista de compras', 'cart')}<div className="brief-body brief-shopping">{useFirebaseBackend ? <FirebaseShopping onLogin={login} /> : <SharedShoppingList />}{!useFirebaseBackend && !hydration.userId && <div className="brief-shopping-access"><Art name="planning" width={130} height={108} /><button className="brief-green" onClick={login}>Entrar na minha conta</button></div>}</div></>}
       {!extraPage && tab === 'profile' && (pathname === '/notificacoes' ? <>
         {titlebar('Notificações', 'bell')}<div className="brief-body brief-profile">
           <div className="nc-sub-hero"><Art name="drinking" width={154} height={130} /><div><h2>Um lembrete com carinho</h2><p>Escolha se este aparelho recebe avisos para beber água.</p></div></div>

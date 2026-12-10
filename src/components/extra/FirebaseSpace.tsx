@@ -1,0 +1,131 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Copy, HeartHandshake, Plus, Trash2 } from 'lucide-react';
+import { useSpace } from '@/hooks/useSpace';
+import { addShopping, changeShopping, createSpace, removeShopping, shoppingCategories, acceptInvite, watchMeals, watchShopping } from '@/lib/backend/household';
+import type { Category, Meal, ShoppingItem } from '@/lib/backend/household';
+import { localDay, weekDays } from '@/lib/calendar';
+
+export function FirebaseCouple() {
+  const {uid,space,error,loading}=useSpace();
+  const [invalid,setInvalid]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [code,setCode]=useState('');
+  const [status,setStatus]=useState('');
+
+  async function action(kind:'create'|'join') {
+    if (!uid || busy) return;
+    setBusy(true);setStatus('');setInvalid('');
+    try {
+      if (kind==='create') {await createSpace(uid);setStatus('Espaço criado. Compartilhe o convite com seu par.');}
+      else {await acceptInvite(uid,code);setCode('');setStatus('Vocês já podem compartilhar a rotina.');}
+    } catch (e) {setInvalid(e instanceof Error && kind==='join' ? e.message : 'Não foi possível criar o espaço agora.');}
+    finally {setBusy(false);}
+  }
+
+  if (loading) return <p className="nc-extra-note" role="status">Carregando seu espaço…</p>;
+  if (error) return <p className="nc-extra-note" role="status">Não foi possível carregar o espaço. Atualize e tente de novo.</p>;
+  if (!uid) return <Link className="nc-primary" href="/login">Entrar para conectar os perfis</Link>;
+  return <section className="nc-extra-card">
+    {space ? <>
+      <h2><HeartHandshake size={22}/>{space.partner ? 'Os dois perfis estão conectados' : 'Convide seu par'}</h2>
+      {!space.partner && space.owner===uid && <>
+        <p>O convite é de uso único e expira em até 24 horas.</p>
+        <label className="nc-extra-form">Código para compartilhar<input value={space.inviteCode} readOnly aria-label="Código para compartilhar" /></label>
+        <button type="button" className="nc-primary" onClick={async()=>{
+          try {await navigator.clipboard.writeText(space.inviteCode);setStatus('Convite copiado.');}
+          catch {setStatus('Selecione e copie o código pelo campo acima.');}
+        }}><Copy size={18}/> Copiar convite</button>
+      </>}
+    </> : <>
+      <h2><HeartHandshake size={22}/> Conectar nossos perfis</h2>
+      <button type="button" className="nc-primary" disabled={busy} onClick={()=>void action('create')}>Criar nosso espaço</button>
+      <form className="nc-extra-form" onSubmit={(e)=>{e.preventDefault();void action('join');}}>
+        <label>Código do convite<input value={code} onChange={(e)=>setCode(e.target.value)} maxLength={32} required /></label>
+        <button type="submit" className="nc-primary" disabled={busy}>Aceitar convite</button>
+      </form>
+    </>}
+    {status&&<p role="status">{status}</p>}{invalid&&<p role="alert">{invalid}</p>}
+  </section>;
+}
+
+export function FirebaseShopping({onLogin}:{onLogin:()=>void}) {
+  const {uid,space,loading,error}=useSpace();
+  const [list,setList]=useState<{id:string;rows:ShoppingItem[]}>();
+  const [filter,setFilter]=useState<'Todos'|Category>('Todos');
+  const [category,setCategory]=useState<Category>('Outros');
+  const [name,setName]=useState('');
+  const [quantity,setQuantity]=useState('');
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const id=space?.id;
+
+  useEffect(()=>{
+    if (!id) return;
+    return watchShopping(id,(rows)=>setList({id,rows}),()=>setMessage('Não foi possível consultar a lista.'));
+  },[id]);
+
+  async function submit(op:()=>Promise<void>) {
+    if (busy) return;
+    setBusy(true);setMessage('');
+    try {await op();} catch {setMessage('Não foi possível salvar a mudança. Tente novamente.');}
+    finally {setBusy(false);}
+  }
+
+  if (loading) return <p role="status">Carregando a lista…</p>;
+  if (error) return <p role="status">Não foi possível abrir o seu espaço.</p>;
+  if (!uid) return <section className="nc-extra-card"><p>Entre para ver as compras do casal.</p><button type="button" className="nc-primary" onClick={onLogin}>Entrar na minha conta</button></section>;
+  if (!space?.partner) return <section className="nc-extra-card"><p>Conectem os dois perfis para usar a lista compartilhada.</p><Link className="nc-primary" href="/casal">Conectar perfis</Link></section>;
+  const rows=list?.id===id ? list?.rows??[] : [];
+  const visible=rows.filter((row)=>filter==='Todos'||row.category===filter);
+  return <section className="nc-extra-card">
+    <h2>Nossa lista compartilhada</h2>
+    <div className="brief-pills">{(['Todos',...shoppingCategories] as const).map(item=><button type="button" key={item} aria-pressed={filter===item} onClick={()=>setFilter(item)}>{item}</button>)}</div>
+    <div className="nc-extra-rows">{visible.map(row=><div className="nc-extra-row" key={row.id}>
+      <label><input type="checkbox" checked={row.checked} disabled={busy} onChange={(e)=>void submit(()=>changeShopping(space.id,row.id,e.target.checked))}/> {row.name} {row.quantity&&'– '+row.quantity}</label>
+      <button type="button" disabled={busy} aria-label={'Remover '+row.name} onClick={()=>void submit(()=>removeShopping(space.id,row.id))}><Trash2 size={18}/></button>
+    </div>)}</div>
+    {!visible.length&&<p>{list?.id===id?'Nenhum item nessa seleção.':'Carregando os itens…'}</p>}
+    <form className="nc-extra-form" onSubmit={(event)=>{
+      event.preventDefault();
+      if (!name.trim()) return;
+      void submit(async()=>{await addShopping(space.id,uid,{name:name.trim(),quantity:quantity.trim(),category});setName('');setQuantity('');setFilter('Todos');});
+    }}>
+      <label>Produto<input value={name} onChange={(e)=>setName(e.target.value)} maxLength={100} required/></label>
+      <div className="nc-form-pair">
+        <label>Quantidade<input value={quantity} onChange={(e)=>setQuantity(e.target.value)} maxLength={50}/></label>
+        <label>Categoria<select aria-label="Categoria" value={category} onChange={(e)=>setCategory(e.target.value as Category)}>{shoppingCategories.map((item)=><option key={item}>{item}</option>)}</select></label>
+      </div>
+      <button className="nc-primary" disabled={busy} type="submit"><Plus size={18}/> Adicionar item</button>
+    </form>
+    {message&&<p role="status">{message}</p>}
+  </section>;
+}
+
+export function FirebaseProgress() {
+  const {uid,space,loading,error}=useSpace();
+  const [shopping,setShopping]=useState<{id:string;rows:ShoppingItem[]}>();
+  const [meals,setMeals]=useState<{id:string;rows:Meal[]}>();
+  const [failed,setFailed]=useState(false);
+  const id=space?.partner ? space.id : null;
+  useEffect(()=>{
+    if (!id) return;
+    const days=weekDays(new Date());
+    const a=watchShopping(id,(rows)=>setShopping({id,rows}),()=>setFailed(true));
+    const b=watchMeals(id,localDay(days[0]),localDay(days[6]),(rows)=>setMeals({id,rows}),()=>setFailed(true));
+    return ()=>{a();b();};
+  },[id]);
+  if (loading) return <p role="status">Abrindo o espaço…</p>;
+  if (error||failed) return <p role="status">Não foi possível carregar o progresso.</p>;
+  if (!uid) return <Link className="nc-primary" href="/login">Entrar na minha conta</Link>;
+  if (!id) return <Link className="nc-primary" href="/casal">Conectar os dois perfis</Link>;
+  if (shopping?.id!==id || meals?.id!==id) return <p role="status">Carregando a rotina da semana…</p>;
+  return <section className="nc-extra-card">
+    <h2><CheckCircle2 size={20}/> Esta semana, em conjunto</h2>
+    <Link className="nc-extra-row" href="/planejamento"><b>Refeições planejadas</b><strong>{meals.rows.length}</strong></Link>
+    <Link className="nc-extra-row" href="/compras"><b>Itens comprados</b><strong>{shopping.rows.filter(row=>row.checked).length}/{shopping.rows.length}</strong></Link>
+    <p>Os registros de água continuam individuais.</p>
+  </section>;
+}

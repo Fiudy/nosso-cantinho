@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BellRing, Check, Smartphone } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
+import { useFirebaseBackend } from '@/lib/backend/firebase';
 
 function decodeBase64Url(value: string) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -17,7 +18,7 @@ export function PushManager({ onChange }: { onChange?: () => void } = {}) {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) return;
+    if (useFirebaseBackend || !('serviceWorker' in navigator)) return;
     let active = true;
     navigator.serviceWorker.getRegistration('/sw.js').then(async (registration) => {
       const existing = await registration?.pushManager.getSubscription();
@@ -103,6 +104,7 @@ export function PushManager({ onChange }: { onChange?: () => void } = {}) {
     }
   };
 
+  if (useFirebaseBackend) return <section className="nc-extra-card"><h2>Lembretes em preparação</h2><p>As notificações ainda não estão habilitadas neste ambiente.</p></section>;
   return <section className="push-manager">
     <div className="push-manager-icon"><BellRing size={19} /></div>
     <div className="push-manager-copy"><b>Cuidados que chegam até você</b><small>Ative lembretes de água neste dispositivo. Você pode desativá-los quando quiser.</small></div>

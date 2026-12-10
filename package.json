@@ -7,11 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:firebase": "firebase emulators:exec --project demo-nosso-cantinho --only auth,firestore \"node --test tests/firebase.rules.test.mjs\""
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.49.1",
+    "firebase": "^13.5.0",
     "lucide-react": "^0.468.0",
     "next": "^15.1.6",
     "react": "^19.0.0",
@@ -19,12 +21,14 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.3",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.17.0",
     "eslint-config-next": "^15.1.6",
-    "typescript": "^5.7.3",
-    "@types/web-push": "^3.6.4"
+    "firebase-tools": "^15.39.0",
+    "typescript": "^5.7.3"
   }
 }

@@ -6,11 +6,15 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-re
 import { briefRecipes } from '@/lib/brief-recipes';
 import { dateLabel, localDay, weekDays, weekLabel } from '@/lib/calendar';
 import { recipeSlug } from '@/lib/screens';
+import { useFirebaseBackend } from '@/lib/backend/firebase';
+import { deleteMeal, saveMeal, watchMeals } from '@/lib/backend/household';
+import { useSpace } from '@/hooks/useSpace';
 
 type Slot = 'Almoço' | 'Jantar';
 type Entry = { day: string; slot: Slot; recipe: string };
 const storageKey = 'cantinho-weekly-plan-v1';
 const slots: Slot[] = ['Almoço', 'Jantar'];
+const codeFor = (slot:Slot) => slot === 'Almoço' ? 'almoco' as const : 'jantar' as const;
 const recipes = briefRecipes.map(({ title }) => ({ title, slug: recipeSlug(title) }));
 
 function readEntries(): Entry[] {
@@ -31,6 +35,13 @@ export function WeeklyPlan() {
   const [slot, setSlot] = useState<Slot>('Almoço');
   const [recipe, setRecipe] = useState('');
   const [message, setMessage] = useState('');
+  const [saving,setSaving]=useState(false);
+  const household=useSpace(useFirebaseBackend);
+  const sharedId=household.space?.partner ? household.space.id : null;
+  const [shared,setShared]=useState<{id:string;week:string;entries:Entry[]}>();
+  const weekStart=today ? localDay(weekDays(today,offset)[0]) : '';
+  const weekEnd=today ? localDay(weekDays(today,offset)[6]) : '';
+  const visible=sharedId ? (shared?.id===sharedId && shared.week===weekStart ? shared.entries : []) : entries;
 
   useEffect(() => {
     const now = new Date();
@@ -38,6 +49,29 @@ export function WeeklyPlan() {
     setDay(localDay(now));
     setEntries(readEntries());
   }, []);
+
+  useEffect(()=>{
+    if (!sharedId||!weekStart||!weekEnd) return;
+    return watchMeals(sharedId,weekStart,weekEnd,(rows)=>{
+      setShared({id:sharedId,week:weekStart,entries:rows.map(row=>({day:row.day,slot:row.slot==='almoco'?'Almoço':'Jantar',recipe:row.recipe}))});
+    },()=>setMessage('Não foi possível sincronizar esta semana.'));
+  },[sharedId,weekStart,weekEnd]);
+
+  async function change(entry:Entry, remove=false) {
+    if (saving || household.loading) return;
+    if (!sharedId) {
+      const next=entries.filter(item=>item.day!==entry.day||item.slot!==entry.slot);
+      commit(remove ? next : [...next,entry],remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`);
+      return;
+    }
+    setSaving(true);
+    try {
+      if (remove) await deleteMeal(sharedId,entry.day,codeFor(entry.slot));
+      else await saveMeal(sharedId,{day:entry.day,slot:codeFor(entry.slot),recipe:entry.recipe});
+      setMessage(remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`);
+    } catch {setMessage('Não foi possível salvar a refeição. Tente novamente.');}
+    finally {setSaving(false);}
+  }
 
   function commit(updated: Entry[], feedback: string) {
     try {
@@ -49,7 +83,7 @@ export function WeeklyPlan() {
     }
   }
 
-  if (!today) return <p className="nc-extra-note" role="status">Abrindo o calendário…</p>;
+  if (!today || household.loading) return <p className="nc-extra-note" role="status">Abrindo o calendário…</p>;
   const days = weekDays(today, offset);
 
   function chooseWeek(direction: number) {
@@ -71,7 +105,7 @@ export function WeeklyPlan() {
           const key = localDay(date);
           return <button key={key} type="button" aria-label={date.toLocaleDateString('pt-BR', {dateStyle:'full'})} aria-pressed={key === day} onClick={() => setDay(key)}>
             <small>{weekLabel.format(date).replace('.', '')}</small><strong>{date.getDate()}</strong>
-            {entries.some((entry) => entry.day === key) && <i aria-hidden="true" />}
+            {visible.some((entry) => entry.day === key) && <i aria-hidden="true" />}
           </button>;
         })}
       </div>
@@ -80,28 +114,28 @@ export function WeeklyPlan() {
       <h2><CalendarDays size={21} /> Refeições do dia</h2>
       <div className="nc-extra-rows">
         {slots.map((meal) => {
-          const item = entries.find((entry) => entry.day === day && entry.slot === meal);
+          const item = visible.find((entry) => entry.day === day && entry.slot === meal);
           const title = recipes.find((row) => row.slug === item?.recipe)?.title;
           return <div key={meal} className="nc-extra-row">
             <div><strong>{meal}</strong>{item && title ? <Link href={`/receitas/${item.recipe}`}>{title}</Link> : <small>Ainda sem receita</small>}</div>
-            {item && <button type="button" aria-label={`Remover receita de ${meal.toLowerCase()}`} onClick={() => commit(entries.filter((entry) => entry !== item), 'Receita removida do dia.')}><Trash2 size={18} /></button>}
+            {item && <button type="button" aria-label={`Remover receita de ${meal.toLowerCase()}`} disabled={saving} onClick={() => void change(item,true)}><Trash2 size={18} /></button>}
           </div>;
         })}
       </div>
       <form className="nc-extra-form" onSubmit={(event) => {
         event.preventDefault();
         if (!day || !recipes.some((item) => item.slug === recipe)) return;
-        commit([...entries.filter((entry) => entry.day !== day || entry.slot !== slot), {day, slot, recipe}], `${slot} planejado.`);
+        void change({day,slot,recipe});
         setRecipe('');
       }}>
         <div className="nc-form-pair">
           <label>Refeição<select aria-label="Refeição" value={slot} onChange={(event) => setSlot(event.target.value as Slot)}>{slots.map((value) => <option key={value}>{value}</option>)}</select></label>
           <label>Receita<select aria-label="Receita" required value={recipe} onChange={(event) => setRecipe(event.target.value)}><option value="">Escolher…</option>{recipes.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}</select></label>
         </div>
-        <button type="submit" className="nc-primary"><Plus size={19} /> Planejar refeição</button>
+        <button type="submit" className="nc-primary" disabled={saving}><Plus size={19} /> Planejar refeição</button>
       </form>
       {message && <p className="nc-extra-note" role="status">{message}</p>}
     </section>
-    <p className="nc-extra-note">Por enquanto, o planejamento fica neste navegador. Ele ainda não sincroniza entre vocês.</p>
+    <p className="nc-extra-note">{sharedId ? 'O calendário está sincronizado com o espaço do casal.' : 'O planejamento fica neste navegador até os dois perfis se conectarem.'}</p>
   </>;
 }

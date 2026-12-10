@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, writeBatch } from 'firebase/firestore';
+
+let env;
+const projectId = 'demo-nosso-cantinho';
+const pair = 'test-household';
+const code = 'd19cdea1178e427ca988dcf740419ab3';
+const verified = (id) => env.authenticatedContext(id,{email_verified:true}).firestore();
+
+before(async () => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Use npm run test:firebase.');
+  env = await initializeTestEnvironment({projectId,firestore:{rules:readFileSync('firestore.rules','utf8')}});
+  await env.clearFirestore();
+});
+after(async () => { await env?.cleanup(); });
+
+test('hidratação é só do perfil verificado e valida volume e timestamp', async () => {
+  const a=verified('agua-a');
+  const b=verified('agua-b');
+  const docPath=['users','agua-a','water','sample'];
+  await assertSucceeds(setDoc(doc(a,...docPath),{amountMl:250,consumedAt:serverTimestamp()}));
+  await assertSucceeds(getDocs(collection(a,'users','agua-a','water')));
+  await assertFails(getDoc(doc(b,...docPath)));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),...docPath)));
+  await assertFails(getDoc(doc(env.authenticatedContext('agua-a',{email_verified:false}).firestore(),...docPath)));
+  await assertFails(setDoc(doc(a,'users','agua-a','water','volume-invalido'),{amountMl:2001,consumedAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(a,'users','agua-a','water','data-invalida'),{amountMl:100,consumedAt:Timestamp.fromMillis(0)}));
+});
+
+test('metas e preferências persistem sem permitir troca de conta', async () => {
+  const a=verified('meta-a');
+  const b=verified('meta-b');
+  const p=['users','meta-a','settings','hydration'];
+  await assertSucceeds(setDoc(doc(a,...p),{goalMl:1800}));
+  assert.equal((await getDoc(doc(a,...p))).data().goalMl,1800);
+  await assertFails(setDoc(doc(a,...p),{goalMl:8100}));
+  await assertFails(setDoc(doc(b,...p),{goalMl:1800}));
+  await assertSucceeds(setDoc(doc(a,'users','meta-a','settings','food'),{allergies:['leite']}));
+  await assertFails(getDoc(doc(b,'users','meta-a','settings','food')));
+});
+
+test('convite é explícito, de uso único, e apenas duas contas compartilham compras e refeições', async () => {
+  const a=verified('par-a'), b=verified('par-b'), outsider=verified('outra');
+  await assertFails(setDoc(doc(b,'memberships','par-b'),{spaceId:pair}));
+  const create=writeBatch(a);
+  create.set(doc(a,'spaces',pair),{owner:'par-a',partner:null,inviteCode:code,createdAt:serverTimestamp()});
+  create.set(doc(a,'memberships','par-a'),{spaceId:pair});
+  create.set(doc(a,'invites',code),{owner:'par-a',spaceId:pair,expiresAt:Timestamp.fromMillis(Date.now()+86400000)});
+  await assertSucceeds(create.commit());
+  await assertFails(getDocs(collection(outsider,'invites')));
+  await assertFails(getDoc(doc(b,'spaces',pair)));
+  assert.equal((await assertSucceeds(getDoc(doc(b,'invites',code)))).data().spaceId,pair);
+  const join=writeBatch(b);
+  join.update(doc(b,'spaces',pair),{partner:'par-b'});
+  join.set(doc(b,'memberships','par-b'),{spaceId:pair});
+  join.delete(doc(b,'invites',code));
+  await assertSucceeds(join.commit());
+  await assertSucceeds(getDoc(doc(b,'spaces',pair)));
+  await assertFails(getDoc(doc(outsider,'spaces',pair)));
+  await assertFails(deleteDoc(doc(outsider,'invites',code)));
+  const x={name:'Arroz',quantity:'1 pacote',checked:false,creator:'par-a',category:'Grãos',createdAt:serverTimestamp()};
+  await assertSucceeds(setDoc(doc(a,'spaces',pair,'shopping','item'),x));
+  await assertSucceeds(getDocs(collection(b,'spaces',pair,'shopping')));
+  await assertFails(getDocs(collection(outsider,'spaces',pair,'shopping')));
+  await assertSucceeds(setDoc(doc(a,'spaces',pair,'meals','2026-12-10_jantar'),{day:'2026-12-10',slot:'jantar',recipe:'frango-grelhado'}));
+  await assertSucceeds(getDocs(collection(b,'spaces',pair,'meals')));
+  await assertFails(getDocs(collection(outsider,'spaces',pair,'meals')));
+});

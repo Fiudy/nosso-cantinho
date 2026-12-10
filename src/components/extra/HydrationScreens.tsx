@@ -1,33 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Droplet, Target } from 'lucide-react';
 import { dateLabel, formatLitres, localDay, moveDay, startOfDay, weekLabel } from '@/lib/calendar';
 import { useHydration } from '@/hooks/useHydration';
-import { createClient } from '@/lib/supabase';
+import { readWaterLogs } from '@/lib/backend/personal';
+import type { WaterLog } from '@/lib/backend/personal';
 
 type Hydration = ReturnType<typeof useHydration>;
-type WaterLog = { id: string; consumed_at: string; amount_ml: number };
 
 export function History({ hydration }: { hydration: Hydration }) {
-  const supabase = useMemo(createClient, []);
   const [today] = useState(() => startOfDay(new Date()));
   const [data, setData] = useState<{user: string; rows: WaterLog[]; error?: boolean}>();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!supabase || !hydration.userId) return;
+    if (!hydration.userId) return;
     const user = hydration.userId;
-    const controller = new AbortController();
-    void supabase.from('water_logs').select('id,consumed_at,amount_ml').eq('user_id', user)
-      .gte('consumed_at', moveDay(today, -6).toISOString()).lt('consumed_at', moveDay(today, 1).toISOString())
-      .order('consumed_at', { ascending: false }).limit(500).abortSignal(controller.signal)
-      .then(({data: logs, error}) => {
-        if (!controller.signal.aborted) setData({user, rows: (logs ?? []) as WaterLog[], error: !!error});
-      });
-    return () => controller.abort();
-  }, [supabase, hydration.userId, today, retry]);
+    let active = true;
+    void readWaterLogs(user,moveDay(today,-6),moveDay(today,1)).then(
+      (rows) => { if (active) setData({user,rows}); },
+      () => { if (active) setData({user, rows:[], error:true}); },
+    );
+    return () => { active=false; };
+  }, [hydration.userId, today, retry]);
 
   if (hydration.loading) return <p role="status" className="nc-extra-note">Carregando sua conta…</p>;
   if (!hydration.userId) return <section className="nc-extra-card"><h2>Seus copos, só para você</h2><p>Entre para ver o que registrou nos últimos sete dias.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></section>;
