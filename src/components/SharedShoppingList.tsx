@@ -64,7 +64,7 @@ export function SharedShoppingList() {
 
     const currentCoupleId = membership.data.couple_id as string;
     setCoupleId(currentCoupleId);
-    let { data: shoppingList, error: listError } = await supabase
+    const { data: shoppingList, error: listError } = await supabase
       .from('shopping_lists')
       .select('id, title')
       .eq('couple_id', currentCoupleId)
