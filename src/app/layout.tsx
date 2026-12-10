@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './visual.css';
 
 export const metadata: Metadata = {
-  title: 'Nosso Cantinho · Saúde a dois',
+  title: { default: 'Nosso Cantinho · Saúde a dois', template: '%s · Nosso Cantinho' },
+  icons: { icon: '/assets/brief/app-icon.webp', apple: '/icons/brief-192.png' },
   description: 'Um espaço leve para cuidar da alimentação e hidratação juntos.',
   manifest: '/manifest.webmanifest',
 };

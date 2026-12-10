@@ -2,10 +2,10 @@ self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() ?? '' }; }
 
-  const title = payload.title || 'Nosso Cantinho ♡';
+  const title = payload.title || 'Nosso Cantinho';
   const options = {
     body: payload.body || 'Um lembrete carinhoso para cuidar de você.',
-    icon: '/icons/icon-192.svg',
+    icon: '/icons/brief-192.png',
     badge: '/icons/badge-72.svg',
     tag: payload.tag || 'nosso-cantinho',
     renotify: false,

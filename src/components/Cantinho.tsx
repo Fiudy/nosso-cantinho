@@ -1,7 +1,13 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { ArrowLeft, Bell, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Heart, Home, Leaf, LockKeyhole, Mail, Minus, Plus, Search, ShoppingCart, Target, UserRound, X } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { BrandIcon } from '@/components/BrandIcon';
+import type { BrandIconName } from '@/components/BrandIcon';
+import { activeTab, recipeSlug, tabs } from '@/lib/screens';
+import type { Tab } from '@/lib/screens';
+import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Heart, Home, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { useHydration } from '@/hooks/useHydration';
 import { CoupleSetup } from '@/components/CoupleSetup';
@@ -10,32 +16,41 @@ import { SharedShoppingList } from '@/components/SharedShoppingList';
 import { FoodPreferences } from '@/components/FoodPreferences';
 import { briefRecipes } from '@/lib/brief-recipes';
 
-type Tab = 'home' | 'recipes' | 'water' | 'shopping' | 'profile';
 const recipes = briefRecipes;
 type Recipe = { title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string };
 const volume = (ml: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(ml / 1000);
 const art = (name: string) => '/assets/brief/' + name + '.webp';
-const navigation: { id: Tab; label: string; icon: typeof Home }[] = [
-  { id: 'home', label: 'Início', icon: Home }, { id: 'recipes', label: 'Receitas', icon: Heart }, { id: 'water', label: 'Água', icon: Droplet }, { id: 'shopping', label: 'Compras', icon: ShoppingCart }, { id: 'profile', label: 'Perfil', icon: UserRound },
+const navigation: { id: Tab; label: string; icon?: BrandIconName }[] = [
+  { id: 'home', label: 'Início' }, { id: 'recipes', label: 'Receitas', icon: 'recipes' }, { id: 'water', label: 'Água', icon: 'water' }, { id: 'shopping', label: 'Compras', icon: 'cart' }, { id: 'profile', label: 'Perfil', icon: 'profile' },
 ];
+function Navigation({active, desktop = false}: { active: Tab; desktop?: boolean }) {
+  return <nav className={desktop ? undefined : 'bottom-nav brief-nav nc-nav'} aria-label={desktop ? 'Navegação lateral' : 'Navegação principal'}>
+    {navigation.map(({id,label,icon}) => <Link key={id} href={tabs[id]} aria-current={active === id ? 'page' : undefined} className={active === id ? 'active' : ''}>{icon ? <BrandIcon name={icon} size={27} /> : <Home size={23} />}<span>{label}</span></Link>)}
+  </nav>;
+}
 function Avatar({ person = 'couple', size = 42 }: { person?: 'couple' | 'ana' | 'guilherme'; size?: number }) {
   return <span className="avatar" style={{ width: size, height: size }}><Image src={art(person)} alt="" fill sizes={`${size}px`} style={{ objectFit: 'cover' }} /></span>;
 }
 function Art({ name, width, height, className }: { name: string; width: number; height: number; className?: string }) {
   return <Image src={art(name)} alt="" width={width} height={height} className={className} />;
 }
-export default function Page() {
-  const [tab, setTab] = useState<Tab>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'water' ? 'water' : 'home');
+export function Cantinho({ pathname }: { pathname: string }) {
+  const router = useRouter();
+  const tab = activeTab(pathname);
+  const detailSlug = pathname.startsWith('/receitas/') ? pathname.split('/')[2] : '';
+  const externalId = detailSlug.startsWith('meal-') ? detailSlug.slice(5) : '';
+  const favoritesOnly = pathname === '/favoritos';
   const hydration = useHydration();
   const water = hydration.totalMl;
   const [apiRecipes, setApiRecipes] = useState<Recipe[]>([]);
-  const [selected, setSelected] = useState<Recipe | null>(null);
+  const currentLocal = recipes.find((item) => recipeSlug(item.title) === detailSlug);
+  const [external, setExternal] = useState<Recipe | null>(null);
+  const selected: Recipe | null = currentLocal ?? (externalId && external?.id === externalId ? external : null);
   const [detailTab, setDetailTab] = useState<'Resumo' | 'Ingredientes' | 'Preparo'>('Resumo');
   const [portions, setPortions] = useState(2);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const [onlySaved, setOnlySaved] = useState(false);
   const [waterNotice, setWaterNotice] = useState('');
   const [waterReaction, setWaterReaction] = useState<'drinking' | 'celebrating' | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
@@ -46,8 +61,13 @@ export default function Page() {
     setFavorites(next);
     try { localStorage.setItem('nc-favorites-v1', JSON.stringify(next)); } catch {}
   };
-  const go = (page: Tab) => { setSelected(null); setTab(page); window.scrollTo(0, 0); };
-  const viewRecipe = (recipe: Recipe) => { setTab('recipes'); setSelected(recipe); setDetailTab('Resumo'); setPortions(2); window.scrollTo(0, 0); };
+  const go = (page: Tab) => router.push(tabs[page]);
+  const login = () => router.push('/login');
+  const viewRecipe = (recipe: Recipe) => router.push('/receitas/' + (recipe.id ? 'meal-' + recipe.id : recipeSlug(recipe.title)));
+  useEffect(() => {
+    setDetailTab('Resumo');
+    setPortions(2);
+  }, [detailSlug]);
   const addWater = async (amount: number) => {
     setWaterNotice('');
     if (await hydration.addWater(amount)) {
@@ -59,14 +79,22 @@ export default function Page() {
   const [recipeSearchError, setRecipeSearchError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Todas');
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [account, setAccount] = useState<'Guilherme' | 'Ana Bia'>('Guilherme');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [authMessage, setAuthMessage] = useState('');
-  const supabase = createClient();
+  const [profileMessage, setProfileMessage] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setProfileMessage('');
+    try {
+      const client = createClient();
+      if (!client) throw new Error('missing auth');
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+      router.replace('/');
+    } catch {
+      setProfileMessage('Não foi possível sair. Tente novamente.');
+    } finally { setSigningOut(false); }
+  };
   useEffect(() => {
     if (tab !== 'recipes' || query.trim().length < 2) { setApiRecipes([]); setRecipeSearchError(''); return; }
     const controller = new AbortController();
@@ -82,33 +110,32 @@ export default function Page() {
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [tab, query]);
-  const selectedId = selected?.id;
   useEffect(() => {
     setDetailError('');
-    setDetailLoading(Boolean(selectedId));
-    if (!selectedId) return;
+    setDetailLoading(Boolean(externalId));
+    if (!externalId) return;
     const controller = new AbortController();
-    fetch('/api/recipes/' + encodeURIComponent(selectedId), { signal: controller.signal })
+    fetch('/api/recipes/' + encodeURIComponent(externalId), { signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error('Não foi possível carregar o modo de preparo agora.');
-        const recipe = await response.json() as { instructions: string | null; ingredients: { ingredient: string; measure: string | null }[]; sourceUrl?: string };
-        setSelected((current) => current?.id === selectedId ? {
-          ...current,
+        if (!response.ok) throw new Error('Não foi possível carregar esta receita agora.');
+        const recipe = await response.json() as { title: string; image: string | null; category: string | null; instructions: string | null; ingredients: { ingredient: string; measure: string | null }[]; sourceUrl?: string };
+        setExternal({
+          id: externalId, title: recipe.title, image: recipe.image ?? '', tag: recipe.category ?? 'Receita', time: 'Consulte o preparo', kcal: 0, description: 'Receita encontrada no TheMealDB.',
           ingredients: recipe.ingredients.map(({ ingredient, measure }) => [measure, ingredient].filter(Boolean).join(' ')),
           steps: recipe.instructions?.split(/\r?\n/).map((text) => text.trim()).filter(Boolean),
           sourceUrl: recipe.sourceUrl,
-        } : current);
+        });
       }).catch((error) => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Receita indisponível.'); })
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     return () => controller.abort();
-  }, [selectedId]);
+  }, [externalId]);
   const visibleRecipes = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const local = recipes.filter((recipe) => [recipe.title, ...recipe.ingredients].some((value) => value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term)));
     return [...local, ...apiRecipes.filter((item) => !local.some((recipe) => recipe.title === item.title))].filter((recipe) =>
-      (!onlySaved || favorites.includes(recipe.title)) &&
+      (!favoritesOnly || favorites.includes(recipe.title)) &&
       (filter === 'Todas' || (filter === 'Rápidas' && Number.parseInt(recipe.time) <= 25) || (filter === 'Leves' && ['Vegetariana', 'Equilibrada'].includes(recipe.tag)) || (filter === 'Proteicas' && ['Proteica', 'Equilibrada'].includes(recipe.tag))));
-  }, [apiRecipes, favorites, filter, onlySaved, query]);
+  }, [apiRecipes, favorites, favoritesOnly, filter, query]);
   const hydrationCards = () => <div className="brief-pair">
     <button className="brief-water-card" onClick={() => go('water')}>
       <Avatar person="guilherme" size={35} /><span><b>Você</b><strong>{hydration.loading ? '…' : volume(water)} L <small>/ {volume(hydration.goalMl)} L</small></strong></span>
@@ -116,25 +143,13 @@ export default function Page() {
     </button>
     <div className="brief-water-card"><Avatar person="ana" size={35} /><span><b>Seu par</b><strong className="brief-private">Privado</strong></span><small className="brief-private-caption">Meta individual</small></div>
   </div>;
-  const titlebar = (title: string, Icon: typeof Home, trailing?: React.ReactNode) => <header className="brief-top"><div className="brief-top-spacer" /><h1><Icon size={22} />{title}</h1><div className="brief-top-action">{trailing}</div></header>;
-  const authenticate = async () => {
-    if (!supabase) { setAuthMessage('O Supabase ainda não foi configurado. Adicione as variáveis de ambiente para ativar os dois acessos.'); return; }
-    if (!email.trim() || password.length < 8) { setAuthMessage('Informe seu e-mail e uma senha com pelo menos 8 caracteres.'); return; }
-    if (authMode === 'signup') {
-      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: displayName.trim() || account } } });
-      setAuthMessage(error?.message ?? (data.user ? 'Conta criada. Confira seu e-mail para confirmar o cadastro.' : 'Não foi possível criar a conta.'));
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      setAuthMessage(error?.message ?? 'Acesso realizado.');
-    }
-  };
-  return <main className="app-shell brief-shell">
-    <aside className="desktop-rail"><div className="brand"><Art name="mark" width={38} height={38} /><span>Nosso<br />Cantinho</span></div><nav aria-label="Navegação lateral">{navigation.map(({ id, label, icon: Icon }) => <button key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => go(id)}><Icon size={20} />{label}</button>)}</nav></aside>
+  const titlebar = (title: string, icon: BrandIconName, trailing?: React.ReactNode) => <header className="brief-top nc-top"><Link aria-label="Voltar ao início" href="/"><Art name="app-icon" width={34} height={34} /></Link><h1><BrandIcon name={icon} size={27} />{title}</h1><div className="brief-top-action">{trailing}</div></header>;
+  return <main className="app-shell brief-shell nc-shell" id="conteudo">
+    <aside className="desktop-rail"><Link href="/" className="brand"><Art name="app-icon" width={45} height={45} /><span>Nosso<br />Cantinho</span></Link><Navigation active={tab} desktop /><div className="nc-rail-note"><Art name="couple" width={132} height={100} /><p>Vida saudável a dois</p></div></aside>
     <section className="phone-content brief-content">
       {tab === 'home' && <>
-        {titlebar('Nosso Cantinho', Heart, <button className="brief-icon" aria-label="Lembretes" onClick={() => go('profile')}><Bell size={20} /></button>)}
+        <header className="nc-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
         <div className="brief-body">
-          <section className="brief-welcome"><Art name="couple" width={120} height={87} /><div><h2>Bom dia, casal! <Heart size={18} fill="currentColor" /></h2><p>Que tal mais um dia de escolhas saudáveis juntos?</p></div></section>
           <section><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
           <section><button className="brief-section-title rose" onClick={() => go('recipes')}><Heart /><h2>Receita de hoje pra vocês</h2><ChevronRight /></button>
             <button className="brief-feature" onClick={() => viewRecipe(recipes[0])}><Image src={recipes[0].image} alt="" width={172} height={138} priority /><span><b>{recipes[0].title}</b><small><Clock3 size={14} /> {recipes[0].time}</small><small className="brief-good"><Leaf size={14} /> Equilibrada</small></span><ChevronRight size={19} /></button>
@@ -142,14 +157,15 @@ export default function Page() {
           <section><button className="brief-section-title" onClick={() => go('water')}><ChartNoAxesColumnIncreasing /><h2>Nosso progresso</h2><ChevronRight /></button>
             <button className="brief-summary" onClick={() => go('water')}><span className="brief-leaf"><Leaf size={23} /></span><span><b>Sua meta de água</b><span className="brief-meter"><i style={{ width: Math.min(100, water / hydration.goalMl * 100) + '%' }} /></span></span><strong>{Math.round(water / hydration.goalMl * 100)}%</strong></button>
           </section>
+          <Link href="/notificacoes" className="nc-home-note"><span><b>Hora de se cuidar</b><small>Uma pausa também faz bem. Configure seus lembretes.</small></span><Art name="couple-water" width={96} height={72} /></Link>
         </div>
       </>}
-      {tab === 'recipes' && (selected ? <>
-        <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => setSelected(null)}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={favorites.includes(selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} onClick={() => toggleSaved(selected.title)}><Heart size={22} fill={favorites.includes(selected.title) ? 'currentColor' : 'none'} /></button></header>
+      {tab === 'recipes' && (detailSlug && !selected ? <>{titlebar('Receitas', 'recipes')}<div className="brief-body"><p className="brief-hint" role="status">{detailError || 'Carregando receita…'}</p><Link href="/receitas">Voltar às receitas</Link></div></> : selected ? <>
+        <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={favorites.includes(selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} onClick={() => toggleSaved(selected.title)}><Heart size={22} fill={favorites.includes(selected.title) ? 'currentColor' : 'none'} /></button></header>
         <div className="brief-body brief-detail">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="brief-detail-image" src={selected.image} alt={selected.title} />
-          <h2>{selected.title}</h2><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {selected.tag}</p>
+          {selected.image && <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
+          <h1>{selected.title}</h1><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {selected.tag}</p>
           <div className="brief-pills" aria-label="Seções da receita">{(['Resumo', 'Ingredientes', 'Preparo'] as const).map((section) => <button key={section} aria-pressed={detailTab === section} onClick={() => setDetailTab(section)}>{section}</button>)}</div>
           <div className="brief-portion"><span><UserRound size={19} /> <b>Porções</b></span><button aria-label="Diminuir porções" disabled={portions <= 1} onClick={() => setPortions(portions - 1)}><Minus size={17} /></button><output>{portions}</output><button aria-label="Aumentar porções" disabled={portions >= 8} onClick={() => setPortions(portions + 1)}><Plus size={17} /></button></div>
           {(detailLoading || detailError) && <p className="brief-hint" role="status">{detailLoading ? 'Carregando receita…' : detailError}</p>}
@@ -159,14 +175,14 @@ export default function Page() {
           <div className="brief-detail-cta"><button onClick={() => toggleSaved(selected.title)}><Bookmark size={18} fill={favorites.includes(selected.title) ? 'currentColor' : 'none'} />{favorites.includes(selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
         </div>
       </> : <>
-        {titlebar('Receitas', ChefHat, <button className="brief-icon" aria-label="Mostrar favoritos" aria-pressed={onlySaved} onClick={() => setOnlySaved(!onlySaved)}><Heart size={22} fill={onlySaved ? 'currentColor' : 'none'} /></button>)}
+        {titlebar(favoritesOnly ? 'Favoritos' : 'Receitas', favoritesOnly ? 'heart' : 'recipes', <Link href={favoritesOnly ? '/receitas' : '/favoritos'} className="brief-icon" aria-label={favoritesOnly ? 'Todas as receitas' : 'Mostrar favoritos'}><BrandIcon name={favoritesOnly ? 'recipes' : 'heart'} /></Link>)}
         <div className="brief-body">
           <label className="brief-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar receitas saudáveis" aria-label="Buscar receitas saudáveis" /></label>
           <div className="brief-pills">{['Todas', 'Rápidas', 'Leves', 'Proteicas'].map((value) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}</div>
-          <h2 className="brief-list-title">{onlySaved ? 'Receitas favoritas' : 'Destaques para vocês'} <Heart size={17} fill="currentColor" /></h2>
+          <h2 className="brief-list-title">{favoritesOnly ? 'Receitas favoritas' : 'Destaques para vocês'} <Heart size={17} fill="currentColor" /></h2>
           {recipeSearchLoading && <p role="status" className="brief-hint">Buscando mais ideias…</p>}
           {recipeSearchError && <p className="brief-hint" role="status">{recipeSearchError}</p>}
-          {!visibleRecipes.length && !recipeSearchLoading && <p className="brief-hint">{onlySaved ? 'Nenhuma receita salva para esses filtros.' : 'Não encontramos receitas com esses filtros.'}</p>}
+          {!visibleRecipes.length && !recipeSearchLoading && <p className="brief-hint">{favoritesOnly ? 'Nenhuma receita salva para esses filtros.' : 'Não encontramos receitas com esses filtros.'}</p>}
           <div className="brief-list">{visibleRecipes.map((recipe) => <article key={recipe.title}>
             <button className="brief-recipe-link" onClick={() => viewRecipe(recipe)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -176,26 +192,39 @@ export default function Page() {
         </div>
       </>)}
       {tab === 'water' && <>
-        {titlebar('Água', Droplet)}
+        {titlebar('Água', 'water')}
         <div className="brief-body"><h2 className="brief-list-title centered">Hidratação do casal hoje <Heart size={17} fill="currentColor" /></h2>
           {hydrationCards()}
           <section className="brief-add-water"><Art key={waterReaction ?? "bottle"} name={waterReaction ?? "bottle"} width={150} height={183} className={waterReaction ? "brief-reaction" : undefined} /><div><h2>Adicionar água</h2>{[250, 500, 1000].map((amount) => <button key={amount} onClick={() => void addWater(amount)}><Plus size={16} />{amount === 1000 ? '1 L' : `${amount} mL`}</button>)}</div></section>
           {(waterNotice || hydration.error) && <p className="brief-hint" role="status">{hydration.error ?? waterNotice}</p>}
           <button className="brief-setting" aria-expanded={goalOpen} onClick={() => { setGoalInput(String(hydration.goalMl)); setGoalOpen(!goalOpen); }}><Target /><b>Meta diária</b><small>{volume(hydration.goalMl)} L por pessoa</small><ChevronRight /></button>
           {goalOpen && <form className="brief-goal" onSubmit={async (event) => { event.preventDefault(); if (await hydration.updateGoal(Number(goalInput))) { setGoalOpen(false); setWaterNotice('Meta atualizada.'); } else if (!hydration.userId) setWaterNotice('Entre na sua conta para alterar a meta.'); }}><label>Meta em mL<input type="number" min={250} max={8000} step={1} required value={goalInput} onChange={(event) => setGoalInput(event.target.value)} /></label><button type="submit">Salvar</button></form>}
-          <button className="brief-setting" onClick={() => go('profile')}><Bell /><span><b>Lembrete de hidratação</b><small>Ajustar no perfil</small></span><ChevronRight /></button>
+          <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Lembrete de hidratação</b><small>Ajustar notificações</small></span><ChevronRight /></Link>
         </div>
       </>}
-      {tab === 'shopping' && <>{titlebar('Lista de Compras', ShoppingCart)}<div className="brief-body brief-shopping"><SharedShoppingList />{!hydration.userId && <div className="brief-shopping-access"><Art name="planning" width={130} height={108} /><button className="brief-green" onClick={() => setAuthOpen(true)}>Entrar na minha conta</button></div>}</div></>}
-      {tab === 'profile' && <>{titlebar('Perfil e Preferências', UserRound)}<div className="brief-body brief-profile">
-        <div className="brief-welcome brief-profile-card"><Art name="couple" width={108} height={78} /><span><h2>Nosso Cantinho <Heart size={17} fill="currentColor" /></h2><p>Vocês dois, mais saudáveis e em sintonia.</p></span></div>
-        <h2 className="brief-list-title"><Bell size={18} /> Notificações</h2><PushManager />
-        <FoodPreferences key={hydration.userId ?? "guest"} userId={hydration.userId} onLogin={() => setAuthOpen(true)} />
-        <h2 className="brief-list-title"><UserRound size={18} /> Acessos e privacidade</h2><CoupleSetup />
-        <div className="brief-profile-accounts">{(['Guilherme', 'Ana Bia'] as const).map((name) => <button key={name} className="brief-setting" onClick={() => { setAccount(name); setAuthOpen(true); }}><Avatar person={name === 'Ana Bia' ? 'ana' : 'guilherme'} size={35} /><b>{name}</b><small>Entrar</small><ChevronRight /></button>)}</div>
-      </div></>}
-      <nav className="bottom-nav brief-nav" aria-label="Navegação principal">{navigation.map(({ id, label, icon: Icon }) => <button key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'active' : ''} onClick={() => go(id)}><Icon size={21} /><small>{label}</small></button>)}</nav>
+      {tab === 'shopping' && <>{titlebar('Lista de compras', 'cart')}<div className="brief-body brief-shopping"><SharedShoppingList />{!hydration.userId && <div className="brief-shopping-access"><Art name="planning" width={130} height={108} /><button className="brief-green" onClick={login}>Entrar na minha conta</button></div>}</div></>}
+      {tab === 'profile' && (pathname === '/notificacoes' ? <>
+        {titlebar('Notificações', 'bell')}<div className="brief-body brief-profile">
+          <div className="nc-sub-hero"><Art name="drinking" width={154} height={130} /><div><h2>Um lembrete com carinho</h2><p>Escolha se este aparelho recebe avisos para beber água.</p></div></div>
+          <PushManager /><Link className="brief-setting" href="/perfil">Voltar ao perfil<ChevronRight /></Link>
+        </div>
+      </> : pathname === '/preferencias' ? <>
+        {titlebar('Preferências', 'habits')}<div className="brief-body brief-profile">
+          <div className="nc-sub-hero"><Art name="cooking" width={154} height={127} /><div><h2>Comida do seu jeito</h2><p>Guarde o que você gosta e o que precisa evitar.</p></div></div>
+          <FoodPreferences key={hydration.userId ?? 'guest'} userId={hydration.userId} onLogin={login} />
+          <Link className="brief-setting" href="/perfil">Voltar ao perfil<ChevronRight /></Link>
+        </div>
+      </> : <>
+        {titlebar('Perfil e preferências', 'profile')}<div className="brief-body brief-profile">
+          <div className="nc-sub-hero"><Art name="couple" width={143} height={111} /><div><h2>O cantinho de vocês</h2><p>Contas individuais. Um espaço para cuidar da rotina a dois.</p></div></div>
+          <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Notificações</b><small>Gerencie lembretes neste aparelho</small></span><ChevronRight /></Link>
+          <Link className="brief-setting" href="/preferencias"><BrandIcon name="habits" /><span><b>Preferências alimentares</b><small>Estilo, restrições e ingredientes</small></span><ChevronRight /></Link>
+          <Link className="brief-setting" href="/favoritos"><BrandIcon name="heart" /><span><b>Receitas favoritas</b><small>Salvas neste navegador</small></span><ChevronRight /></Link>
+          {hydration.userId ? <><CoupleSetup /><button className="brief-setting" disabled={signingOut} onClick={() => void signOut()}><LogOut size={22} /><b>{signingOut ? 'Saindo…' : 'Sair da conta'}</b><ChevronRight /></button></> : <div className="nc-profile-access"><p>Entre para guardar seus registros de água e conectar as duas contas.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></div>}
+          {profileMessage && <p role="status" className="brief-hint">{profileMessage}</p>}
+        </div>
+      </>)}
+      <Navigation active={tab} />
     </section>
-    {authOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }}><section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="close-button" onClick={() => setAuthOpen(false)} aria-label="Fechar"><X /></button><div className="brief-auth-art"><Art name="mini" width={98} height={80} /></div><span className="eyebrow">BEM-VINDO AO NOSSO CANTINHO</span><h2 id="auth-title">{authMode === 'login' ? `Entrar como ${account}` : 'Criar seu acesso'}</h2><p>Uma conta para cada pessoa. O espaço compartilhado vem depois, com convite.</p><div className="account-switch">{(['Guilherme', 'Ana Bia'] as const).map((name) => <button key={name} className={account === name ? 'selected' : ''} onClick={() => setAccount(name)}><Avatar person={name === 'Ana Bia' ? 'ana' : 'guilherme'} size={26} />{name}</button>)}</div>{authMode === 'signup' && <label>Como podemos chamar você?<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={account} /></label>}<label><span><Mail size={14} /> E-mail</span><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@email.com" /></label><label><span><LockKeyhole size={14} /> Senha</span><input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 8 caracteres" /></label><button className="primary-button full" onClick={authenticate}>{authMode === 'login' ? 'Entrar na minha conta' : 'Criar minha conta'}</button>{authMessage && <p className="auth-message" role="status">{authMessage}</p>}<button className="text-button" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Ainda não tem conta? Criar acesso' : 'Já tem conta? Entrar'}</button></section></div>}
   </main>;
 }
