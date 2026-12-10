@@ -71,7 +71,6 @@ export async function GET(request: NextRequest) {
     subscriptions.set(subscription.user_id, [...(subscriptions.get(subscription.user_id) ?? []), subscription]);
   }
 
-  const sentTotals = new Map<string, number>();
   const preferences = preferencesResult.data as Preference[];
   let sent = 0;
   let skipped = 0;
@@ -99,7 +98,6 @@ export async function GET(request: NextRequest) {
       const logDate = localParts(new Date(log.consumed_at), preference.timezone || 'America/Bahia');
       return `${logDate.year}-${logDate.month}-${logDate.day}` === `${local.year}-${local.month}-${local.day}` ? sum + log.amount_ml : sum;
     }, 0);
-    sentTotals.set(preference.user_id, total);
     if (total >= goal.daily_goal_ml) { skipped++; continue; }
 
     const { data: delivery, error: claimError } = await supabase.from('push_delivery_log').insert({
