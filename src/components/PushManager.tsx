@@ -1,0 +1,69 @@
+'use client';
+
+import { useState } from 'react';
+import { BellRing, Check, Smartphone } from 'lucide-react';
+
+function decodeBase64Url(value: string) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+}
+
+export function PushManager() {
+  const [state, setState] = useState<'idle' | 'busy' | 'enabled' | 'unsupported' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+
+  const enable = async () => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      setState('unsupported');
+      setMessage('Este navegador não oferece suporte a notificações push.');
+      return;
+    }
+
+    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (!publicKey) {
+      setState('error');
+      setMessage('A chave pública VAPID ainda não foi configurada.');
+      return;
+    }
+
+    setState('busy');
+    setMessage('');
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        setState('error');
+        setMessage('As notificações não foram autorizadas no navegador.');
+        return;
+      }
+
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeBase64Url(publicKey),
+      });
+
+      const response = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(subscription),
+      });
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(payload.error ?? 'Não foi possível ativar os lembretes.');
+
+      setState('enabled');
+      setMessage('Pronto! Este dispositivo poderá receber seus lembretes.');
+    } catch (error) {
+      setState('error');
+      setMessage(error instanceof Error ? error.message : 'Não foi possível ativar as notificações.');
+    }
+  };
+
+  return <section className="push-manager">
+    <div className="push-manager-icon"><BellRing size={19} /></div>
+    <div className="push-manager-copy"><b>Cuidados que chegam até você</b><small>Ative lembretes de água neste dispositivo. Você pode desativá-los quando quiser.</small></div>
+    <button onClick={enable} disabled={state === 'busy' || state === 'enabled'}>{state === 'busy' ? 'Ativando...' : state === 'enabled' ? <><Check size={15} /> Ativo</> : <><Smartphone size={15} /> Ativar</>}</button>
+    {message && <p role="status">{message}</p>}
+  </section>;
+}
