@@ -38,7 +38,22 @@ export default function Page() {
   const [authMessage, setAuthMessage] = useState('');
   const [newItem, setNewItem] = useState('');
   const supabase = createClient();
-  useEffect(() => {\n    if (tab !== 'recipes' || query.trim().length < 2) { setApiRecipes([]); setRecipeSearchError(''); return; }\n    const controller = new AbortController();\n    const timer = window.setTimeout(async () => {\n      setRecipeSearchLoading(true); setRecipeSearchError('');\n      try {\n        const response = await fetch(`/api/recipes?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });\n        const payload = await response.json() as { meals?: Array<{ title: string; image: string | null; category: string | null }>; error?: string };\n        if (!response.ok) throw new Error(payload.error ?? 'Não foi possível buscar receitas.');\n        setApiRecipes((payload.meals ?? []).filter((meal) => Boolean(meal.image)).map((meal) => ({ title: meal.title, time: 'Consulte o preparo', tag: meal.category ?? 'Receita', kcal: 0, image: meal.image ?? '', description: 'Receita encontrada no TheMealDB.' })));\n      } catch (error) { if (!controller.signal.aborted) setRecipeSearchError(error instanceof Error ? error.message : 'Erro ao buscar receitas.'); }\n      finally { if (!controller.signal.aborted) setRecipeSearchLoading(false); }\n    }, 350);\n    return () => { window.clearTimeout(timer); controller.abort(); };\n  }, [tab, query]);\n  const visibleRecipes = useMemo(() => (query.trim().length >= 2 ? apiRecipes : recipes).filter((recipe) => (filter === 'Todas' || recipe.tag === filter) && recipe.title.toLowerCase().includes(query.toLowerCase())), [apiRecipes, filter, query]);
+  useEffect(() => {
+    if (tab !== 'recipes' || query.trim().length < 2) { setApiRecipes([]); setRecipeSearchError(''); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setRecipeSearchLoading(true); setRecipeSearchError('');
+      try {
+        const response = await fetch(`/api/recipes?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
+        const payload = await response.json() as { meals?: Array<{ title: string; image: string | null; category: string | null }>; error?: string };
+        if (!response.ok) throw new Error(payload.error ?? 'Não foi possível buscar receitas.');
+        setApiRecipes((payload.meals ?? []).filter((meal) => Boolean(meal.image)).map((meal) => ({ title: meal.title, time: 'Consulte o preparo', tag: meal.category ?? 'Receita', kcal: 0, image: meal.image ?? '', description: 'Receita encontrada no TheMealDB.' })));
+      } catch (error) { if (!controller.signal.aborted) setRecipeSearchError(error instanceof Error ? error.message : 'Erro ao buscar receitas.'); }
+      finally { if (!controller.signal.aborted) setRecipeSearchLoading(false); }
+    }, 350);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [tab, query]);
+  const visibleRecipes = useMemo(() => (query.trim().length >= 2 ? apiRecipes : recipes).filter((recipe) => (filter === 'Todas' || recipe.tag === filter) && recipe.title.toLowerCase().includes(query.toLowerCase())), [apiRecipes, filter, query]);
   const authenticate = async () => {
     if (!supabase) { setAuthMessage('O Supabase ainda não foi configurado. Adicione as variáveis de ambiente para ativar os dois acessos.'); return; }
     if (!email.trim() || password.length < 8) { setAuthMessage('Informe seu e-mail e uma senha com pelo menos 8 caracteres.'); return; }
