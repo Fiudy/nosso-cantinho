@@ -39,10 +39,11 @@ export function PushManager() {
       }
 
       const registration = await navigator.serviceWorker.register('/sw.js');
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: decodeBase64Url(publicKey),
-      });
+      const subscription = await registration.pushManager.getSubscription()
+        ?? await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeBase64Url(publicKey),
+        });
 
       const response = await fetch('/api/push/subscribe', {
         method: 'POST',
@@ -60,10 +61,35 @@ export function PushManager() {
     }
   };
 
+  const disable = async () => {
+    setState('busy');
+    setMessage('');
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const response = await fetch('/api/push/subscribe', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        });
+        if (!response.ok) throw new Error('Não foi possível remover este dispositivo da sua conta.');
+        await subscription.unsubscribe();
+      }
+      setState('idle');
+      setMessage('Lembretes desativados neste dispositivo.');
+    } catch (error) {
+      setState('error');
+      setMessage(error instanceof Error ? error.message : 'Não foi possível desativar os lembretes.');
+    }
+  };
+
   return <section className="push-manager">
     <div className="push-manager-icon"><BellRing size={19} /></div>
     <div className="push-manager-copy"><b>Cuidados que chegam até você</b><small>Ative lembretes de água neste dispositivo. Você pode desativá-los quando quiser.</small></div>
-    <button onClick={enable} disabled={state === 'busy' || state === 'enabled'}>{state === 'busy' ? 'Ativando...' : state === 'enabled' ? <><Check size={15} /> Ativo</> : <><Smartphone size={15} /> Ativar</>}</button>
+    {state === 'enabled'
+      ? <button className="push-disable" onClick={disable}><Check size={15} /> Ativo · Desativar</button>
+      : <button onClick={enable} disabled={state === 'busy'}>{state === 'busy' ? 'Aguarde...' : <><Smartphone size={15} /> Ativar</>}</button>}
     {message && <p role="status">{message}</p>}
   </section>;
 }
