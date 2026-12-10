@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Bell, CalendarDays, Check, ChevronRight, Droplets, Heart, Home, Leaf, ListChecks, LockKeyhole, Mail, Plus, Search, ShoppingBasket, Sparkles, Utensils, UserRound, X } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Droplets, Heart, Home, Leaf, ListChecks, LockKeyhole, Mail, Search, ShoppingBasket, Sparkles, Utensils, UserRound, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { useHydration } from '@/hooks/useHydration';
 import { CoupleSetup } from '@/components/CoupleSetup';
 import { PushManager } from '@/components/PushManager';
+import { SharedShoppingList } from '@/components/SharedShoppingList';
 
 type Tab = 'home' | 'recipes' | 'water' | 'shopping' | 'profile';
 const recipes = [
@@ -28,8 +29,6 @@ export default function Page() {
   const [recipeSearchError, setRecipeSearchError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Todas');
-  const [items, setItems] = useState(['Tomate-cereja', 'Ovos', 'Aveia', 'Iogurte natural']);
-  const [done, setDone] = useState<string[]>(['Tomate-cereja']);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [account, setAccount] = useState<'Guilherme' | 'Ana Bia'>('Guilherme');
@@ -37,7 +36,6 @@ export default function Page() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [authMessage, setAuthMessage] = useState('');
-  const [newItem, setNewItem] = useState('');
   const supabase = createClient();
   useEffect(() => {
     if (tab !== 'recipes' || query.trim().length < 2) { setApiRecipes([]); setRecipeSearchError(''); return; }
@@ -80,7 +78,7 @@ export default function Page() {
       </>}
       {tab === 'recipes' && <><div className="page-heading"><span className="eyebrow">COMER BEM PODE SER LEVE</span><h1>Receitas</h1><p>Ideias gostosas para vocês dois.</p></div><label className="search-box"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pratos e ingredientes" /></label><div className="filters">{['Todas', 'Equilibrada', 'Vegetariana', 'Café da manhã'].map((value) => <button key={value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{value}</button>)}</div><div className="section-heading list-heading"><h2>Para experimentar</h2><small>{recipeSearchLoading ? 'Buscando...' : `${visibleRecipes.length} sugestões`}</small></div>{recipeSearchError && <p className="auth-message" role="status">{recipeSearchError}</p>}{query.trim().length >= 2 && !recipeSearchLoading && visibleRecipes.length === 0 && !recipeSearchError && <p className="footnote">Não encontramos receitas com esse termo. Tente outro ingrediente ou prato.</p>}<div className="recipe-list">{visibleRecipes.map((recipe) => <article className="recipe-row" key={recipe.title}><img src={recipe.image} alt={recipe.title} /><div><b>{recipe.title}</b><small>{recipe.time} · {recipe.tag}</small>{recipe.kcal > 0 && <small>{recipe.kcal} kcal por porção</small>}</div><button aria-label={`Salvar ${recipe.title}`}><Heart size={18} /></button></article>)}</div></>}
       {tab === 'water' && <>{heading('SEU RITMO, SEU CUIDADO', 'Hidratação', 'Acompanhe seu consumo sem pressão.') }<div className="water-panel"><div className="water-drop"><Droplets size={35} /></div><div><small>SEU CONSUMO HOJE</small><strong>{(water / 1000).toFixed(2).replace('.', ',')} L</strong><p>Meta diária: {(hydration.goalMl / 1000).toFixed(1).replace('.', ',')} litros</p></div></div><div className="water-progress"><span style={{ width: `${Math.min(100, water / hydration.goalMl * 100)}%` }} /></div><div className="water-buttons">{[150, 250, 350].map((amount) => <button key={amount} onClick={() => void hydration.addWater(amount)}><Plus size={15} /> {amount} ml</button>)}</div><div className="gentle-note"><Leaf size={18} /><p>{hydration.userId ? 'Seus registros ficam salvos na sua conta. A meta é individual e pode ser ajustada.' : 'Entre na sua conta para salvar seus registros. A meta será individual e ajustável.'}</p></div>{hydration.error && <p className="auth-message" role="status">{hydration.error}</p>}<div className="partner-summary"><Avatar person="ana" /><span><b>Ana Bia</b><small>O consumo dela é privado por padrão.</small></span><strong>♡</strong></div></>}
-      {tab === 'shopping' && <>{heading('ORGANIZAR TAMBÉM É CUIDAR', 'Lista de compras', 'Uma lista compartilhada para facilitar a semana.') }<div className="shopping-progress"><ShoppingBasket /><span><b>{done.length} de {items.length} itens</b><small>marcados como comprados</small></span></div><form className="add-item" onSubmit={(event) => { event.preventDefault(); if (newItem.trim()) { setItems((value) => [...value, newItem.trim()]); setNewItem(''); } }}><input value={newItem} onChange={(event) => setNewItem(event.target.value)} placeholder="Adicionar um item" /><button aria-label="Adicionar item"><Plus /></button></form><div className="shopping-list">{items.map((item) => <label key={item}><input type="checkbox" checked={done.includes(item)} onChange={(event) => setDone((value) => event.target.checked ? [...value, item] : value.filter((name) => name !== item))} /><span className={done.includes(item) ? 'completed' : ''}>{item}</span><Check size={16} /></label>)}</div><p className="footnote">Esta lista funciona localmente no protótipo. A sincronização entre contas será ativada com o Supabase.</p></>}
+      {tab === 'shopping' && <SharedShoppingList />}
       {tab === 'profile' && <>{heading('CADA UM COM SEU JEITO', 'Perfis e preferências', 'Dois acessos individuais, um cantinho compartilhado.') }<CoupleSetup /><PushManager /><div className="profile-card"><Avatar person="guilherme" size={54} /><div><b>Guilherme</b><small>Perfil individual</small></div><button onClick={() => { setAccount('Guilherme'); setAuthOpen(true); }}>Entrar</button></div><div className="profile-card"><Avatar person="ana" size={54} /><div><b>Ana Bia</b><small>Perfil individual</small></div><button onClick={() => { setAccount('Ana Bia'); setAuthOpen(true); }}>Entrar</button></div><div className="privacy-card"><LockKeyhole /><span><b>Privacidade em primeiro lugar</b><small>Metas, consumo de água e preferências são individuais. O casal compartilha apenas o que escolher.</small></span></div><button className="primary-button full" onClick={() => { setAccount('Guilherme'); setAuthOpen(true); }}>Acessar minha conta</button></>}
       <nav className="bottom-nav" aria-label="Navegação principal">{navigation.map(({ id, label, icon: Icon }) => <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}><Icon size={20} /><small>{label}</small></button>)}</nav>
     </section>
