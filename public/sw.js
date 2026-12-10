@@ -5,8 +5,8 @@ self.addEventListener('push', (event) => {
   const title = payload.title || 'Nosso Cantinho ♡';
   const options = {
     body: payload.body || 'Um lembrete carinhoso para cuidar de você.',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/badge-72.png',
+    icon: '/icons/icon-192.svg',
+    badge: '/icons/badge-72.svg',
     tag: payload.tag || 'nosso-cantinho',
     renotify: false,
     data: { url: payload.url || '/' },
