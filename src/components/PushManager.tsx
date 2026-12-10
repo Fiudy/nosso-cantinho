@@ -12,6 +12,7 @@ function decodeBase64Url(value: string) {
 }
 
 export function PushManager() {
+  const supabase = useMemo(() => createClient(), []);
   const [state, setState] = useState<'idle' | 'busy' | 'enabled' | 'unsupported' | 'error'>('idle');
   const [message, setMessage] = useState('');
 
