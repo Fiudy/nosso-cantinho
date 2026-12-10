@@ -20,7 +20,7 @@ function Avatar({ person = 'couple', size = 42 }: { person?: 'couple' | 'ana' | 
   return <span className="avatar" style={{ width: size, height: size }}><Image src="/assets/avatars/couple-pixel-avatar.svg" alt={`Avatar ${person}`} fill sizes={`${size}px`} style={{ objectFit: 'cover', objectPosition: person === 'ana' ? '30% center' : '70% center' }} /></span>;
 }
 export default function Page() {
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'water' ? 'water' : 'home');
   const hydration = useHydration();
   const water = hydration.totalMl;
   const [apiRecipes, setApiRecipes] = useState<Array<{ title: string; time: string; tag: string; kcal: number; image: string; description: string }>>([]);
