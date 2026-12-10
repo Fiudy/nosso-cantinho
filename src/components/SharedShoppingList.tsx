@@ -64,13 +64,15 @@ export function SharedShoppingList() {
 
     const currentCoupleId = membership.data.couple_id as string;
     setCoupleId(currentCoupleId);
-    const { data: shoppingList, error: listError } = await supabase
+    const listResult = await supabase
       .from('shopping_lists')
       .select('id, title')
       .eq('couple_id', currentCoupleId)
       .order('created_at', { ascending: true })
       .limit(1)
       .maybeSingle();
+    let shoppingList = listResult.data;
+    const listError = listResult.error;
 
     if (listError) {
       setMessage('Não foi possível carregar a lista compartilhada.');
