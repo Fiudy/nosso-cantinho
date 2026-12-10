@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Bell, CalendarDays, ChevronRight, Droplets, Heart, Home, Leaf, ListChecks, LockKeyhole, Mail, Search, ShoppingBasket, Sparkles, Utensils, UserRound, X } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, Droplets, Heart, Home, Leaf, ListChecks, LockKeyhole, Mail, Plus, Search, ShoppingBasket, Sparkles, Utensils, UserRound, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 import { useHydration } from '@/hooks/useHydration';
 import { CoupleSetup } from '@/components/CoupleSetup';
