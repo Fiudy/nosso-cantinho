@@ -1,0 +1,30 @@
+# Firebase no Nosso Cantinho
+
+A implementação usa Firebase Auth (e-mail e senha com confirmação) e Cloud Firestore. O provedor é escolhido na compilação: o padrão continua Supabase, e `NEXT_PUBLIC_DATA_BACKEND=firebase` ativa Firebase apenas no ambiente configurado. Não há chave administrativa nem dados pessoais no código.
+
+## Testar sem acessar produção
+
+Com Node 22+ e Java 21+:
+
+```bash
+npm ci
+npm run lint
+npm run typecheck
+npm run test:firebase
+```
+
+Para testar o app no browser, inicie `npx firebase emulators:start --project demo-nosso-cantinho --only auth,firestore` e use `.env.local` com as variáveis do bloco Firebase de `.env.example`: backend `firebase`, projeto `demo-nosso-cantinho`, domínio `demo-nosso-cantinho.firebaseapp.com`, chave `demo-key`, um app ID de teste e emuladores `true`. Use o link de verificação gerado pelo Auth Emulator. Produção nunca usa o projeto demo.
+
+## Modelo e acesso
+
+- `users/{uid}/settings/*` e `users/{uid}/water/*`: somente a conta com e-mail verificado pode ler ou gravar seus próprios dados. Hidratação usa timestamp do servidor e volume validado.
+- `memberships/{uid}`, `spaces/{id}` e `invites/{code}`: criação e aceite são transações. O código tem 128 bits aleatórios, não pode ser listado, expira após um dia e é consumido ao conectar o segundo perfil.
+- `spaces/{id}/shopping` e `spaces/{id}/meals`: apenas os dois membros acessam. Compras e planejamento atualizam em tempo real. Rascunhos locais não são enviados automaticamente.
+- Notificações VAPID no modo Firebase não estão ligadas; o modo Supabase mantém sua implementação. O envio precisa de configuração de servidor, agendamento e teste em iPhone. Favoritos permanecem neste navegador.
+
+## Passos de publicação
+
+1. Confirmar o projeto `nosso-cantinho-55cfb`, app Web e destino Preview da Vercel. Comparar e preservar as regras atuais; publicar as regras auditadas apenas no projeto confirmado. Ativar e-mail/senha e registrar os domínios autorizados.
+2. Configurar o SDK Web com as variáveis `NEXT_PUBLIC_FIREBASE_*` no Preview (sem emulador). Não usar chave administrativa no cliente.
+3. Verificar cadastro e e-mail real, aplicar as regras, testar duas contas e integralidade dos dados. Checar se há contas/dados Supabase a importar. Não basta trocar a URL: sessões, identidades e push precisam de plano de migração.
+4. Configurar Web Push e executar o teste físico, ou deliberadamente deixá-lo fora do primeiro lançamento. Somente depois ligar o Firebase em produção. Para reverter a seleção, restaurar as variáveis do provedor anterior e redeployar o commit validado; não apagar dados em nenhum provedor.

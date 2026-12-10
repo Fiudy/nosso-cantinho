@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { createClient } from '@/lib/supabase';
+import { authenticateAccount } from '@/lib/backend/auth';
 
 export function SignIn({ createAccount = false }: { createAccount?: boolean }) {
   const router = useRouter();
@@ -26,8 +26,6 @@ export function SignIn({ createAccount = false }: { createAccount?: boolean }) {
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitted.current) return;
-    const client = createClient();
-    if (!client) { setFeedback({ text: 'O acesso está indisponível neste ambiente.', error: true }); return; }
     const form = new FormData(event.currentTarget);
     const email = String(form.get('email') ?? '').trim();
     const password = String(form.get('password') ?? '');
@@ -40,22 +38,18 @@ export function SignIn({ createAccount = false }: { createAccount?: boolean }) {
     setBusy(true);
     setFeedback(null);
     try {
-      const { data, error } = createAccount
-        ? await client.auth.signUp({ email, password, options: { data: { display_name: displayName } } })
-        : await client.auth.signInWithPassword({ email, password });
-      if (error) {
-        const text = error.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.'
-          : error.code === 'email_not_confirmed' ? 'Confirme seu e-mail antes de entrar.'
-          : error.code === 'weak_password' ? 'Escolha uma senha mais forte.'
+      const result = await authenticateAccount(email,password,createAccount ? displayName : undefined);
+      if (result.kind === 'error') {
+        const text = result.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.'
+          : result.code === 'email_not_confirmed' ? 'Confirme seu e-mail antes de entrar.'
+          : result.code === 'weak_password' ? 'Escolha uma senha mais forte.'
+          : result.code === 'unavailable' ? 'O acesso está indisponível neste ambiente.'
           : 'Não foi possível concluir agora. Confira os dados e tente novamente.';
         setFeedback({ text, error: true });
-      } else if (data.session) {
-        const name: unknown = data.user?.user_metadata?.display_name;
-        setWelcome({ name: typeof name === 'string' ? name.trim().split(/\s+/)[0].slice(0, 40) : '' });
-      } else if (createAccount) {
-        setFeedback({ text: 'Confira o link de confirmação no seu e-mail para concluir o cadastro.', error: false });
+      } else if (result.kind === 'signed-in') {
+        setWelcome({ name: result.name.trim().split(/\s+/)[0].slice(0,40) });
       } else {
-        setFeedback({ text: 'Não foi possível iniciar a sessão. Tente novamente.', error: true });
+        setFeedback({ text: 'Confira o link de confirmação no seu e-mail para concluir o cadastro.', error: false });
       }
     } catch {
       setFeedback({ text: 'Não foi possível conectar. Confira sua internet e tente de novo.', error: true });

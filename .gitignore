@@ -6,3 +6,8 @@ out
 .vercel
 .DS_Store
 coverage
+
+.firebase/
+*-debug.log
+tsconfig.tsbuildinfo
+next-env.d.ts

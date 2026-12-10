@@ -1,106 +1,85 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createClient } from '@/lib/supabase';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { watchAccount } from '@/lib/backend/auth';
+import { readHydrationGoal, readWaterLogs, recordWater, storeHydrationGoal } from '@/lib/backend/personal';
+import { moveDay, startOfDay } from '@/lib/calendar';
 
 export function useHydration() {
-  const supabase = useMemo(() => createClient(), []);
+  const current = useRef<string|null>(null);
+  const request = useRef(0);
   const [userId, setUserId] = useState<string | null>(null);
   const [totalMl, setTotalMl] = useState(0);
   const [goalMl, setGoalMl] = useState(2300);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async (currentUserId: string | null) => {
-    if (!supabase || !currentUserId) {
-      setUserId(currentUserId);
-      setTotalMl(0);
-      setGoalMl(2300);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+  const refresh = useCallback(async (uid: string | null) => {
+    const revision = ++request.current;
+    setLoading(!!uid);
     setError(null);
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-
-    const [goalResult, logsResult] = await Promise.all([
-      supabase.from('hydration_goals').select('daily_goal_ml').eq('user_id', currentUserId).maybeSingle(),
-      supabase.from('water_logs').select('amount_ml').eq('user_id', currentUserId).gte('consumed_at', start.toISOString()).lt('consumed_at', end.toISOString()),
-    ]);
-
-    if (goalResult.error || logsResult.error) {
-      setError('Não foi possível carregar seus registros de água.');
-    } else {
-      setGoalMl(goalResult.data?.daily_goal_ml ?? 2300);
-      setTotalMl((logsResult.data ?? []).reduce((sum, row) => sum + row.amount_ml, 0));
+    if (!uid) return;
+    const start = startOfDay(new Date());
+    try {
+      const [goal, logs] = await Promise.all([readHydrationGoal(uid), readWaterLogs(uid,start,moveDay(start,1))]);
+      if (request.current !== revision) return;
+      setGoalMl(goal);
+      setTotalMl(logs.reduce((sum,row) => sum + row.amount_ml,0));
+    } catch {
+      if (request.current === revision) setError('Não foi possível carregar seus registros de água.');
+    } finally {
+      if (request.current === revision) setLoading(false);
     }
-    setUserId(currentUserId);
-    setLoading(false);
-  }, [supabase]);
+  }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-
     let active = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (active) void refresh(data.user?.id ?? null);
+    const stop = watchAccount((id) => {
+      if (!active) return;
+      if (id !== current.current) {
+        current.current = id;
+        setUserId(id);
+        setGoalMl(2300);
+        setTotalMl(0);
+      }
+      void refresh(id);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) void refresh(session?.user.id ?? null);
-    });
-
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, [supabase, refresh]);
+    const invalidate = () => { request.current++; };
+    return () => { active=false; invalidate(); stop(); };
+  }, [refresh]);
 
   const addWater = useCallback(async (amountMl: number) => {
-    if (!supabase || !userId) {
-      setError('Entre na sua conta para salvar seu consumo de água.');
-      return false;
-    }
+    const uid = current.current;
+    if (!uid) { setError('Entre na sua conta para salvar seu consumo de água.'); return false; }
     if (!Number.isInteger(amountMl) || amountMl < 30 || amountMl > 2000) {
       setError('Informe um volume entre 30 ml e 2.000 ml.');
       return false;
     }
-
-    const { error: insertError } = await supabase.from('water_logs').insert({
-      user_id: userId,
-      amount_ml: amountMl,
-    });
-
-    if (insertError) {
-      setError('Não foi possível salvar este registro. Tente novamente.');
+    try {
+      await recordWater(uid, amountMl);
+      if (current.current !== uid) return false;
+      void refresh(uid);
+      return true;
+    } catch {
+      if (current.current === uid) setError('Não foi possível salvar este registro. Tente novamente.');
       return false;
     }
-
-    setTotalMl((current) => current + amountMl);
-    setError(null);
-    return true;
-  }, [supabase, userId]);
+  }, [refresh]);
 
   const updateGoal = useCallback(async (nextGoal: number) => {
-    if (!supabase || !userId || !Number.isInteger(nextGoal) || nextGoal < 250 || nextGoal > 8000) return false;
-    const { error: upsertError } = await supabase.from('hydration_goals').upsert({
-      user_id: userId,
-      daily_goal_ml: nextGoal,
-      updated_at: new Date().toISOString(),
-    });
-    if (upsertError) {
-      setError('Não foi possível atualizar sua meta.');
+    const uid = current.current;
+    if (!uid || !Number.isInteger(nextGoal) || nextGoal < 250 || nextGoal > 8000) return false;
+    try {
+      await storeHydrationGoal(uid,nextGoal);
+      if (current.current !== uid) return false;
+      setGoalMl(nextGoal);
+      void refresh(uid);
+      return true;
+    } catch {
+      if (current.current === uid) setError('Não foi possível atualizar sua meta.');
       return false;
     }
-    setGoalMl(nextGoal);
-    return true;
-  }, [supabase, userId]);
+  }, [refresh]);
 
-  return { userId, totalMl, goalMl, loading, error, addWater, updateGoal, refresh: () => refresh(userId) };
+  return {userId,totalMl,goalMl,loading,error,addWater,updateGoal,refresh:()=>refresh(current.current)};
 }

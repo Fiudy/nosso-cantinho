@@ -6,6 +6,8 @@ import type { ExtraPage } from '@/lib/screens';
 import { WeeklyPlan } from './WeeklyPlan';
 import { NutritionLookup } from './NutritionLookup';
 import { Goal, History } from './HydrationScreens';
+import { FirebaseCouple, FirebaseProgress } from './FirebaseSpace';
+import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { Couple, CoupleProgress, Devices, Privacy } from './HouseholdScreens';
 import { BrandIcon } from '@/components/BrandIcon';
 import type { BrandIconName } from '@/components/BrandIcon';
@@ -37,10 +39,10 @@ export function ExtraScreen({path, hydration}: {path: ExtraPage; hydration:Retur
       {path === '/alimentos' && <NutritionLookup />}
       {path === '/agua/historico' && <History hydration={hydration} />}
       {path === '/agua/meta' && <Goal hydration={hydration} />}
-      {path === '/casal' && <Couple account={hydration} />}
-      {path === '/casal/progresso' && <CoupleProgress account={hydration} />}
+      {path === '/casal' && (useFirebaseBackend ? <FirebaseCouple /> : <Couple account={hydration} />)}
+      {path === '/casal/progresso' && (useFirebaseBackend ? <FirebaseProgress /> : <CoupleProgress account={hydration} />)}
       {path === '/privacidade' && <Privacy />}
-      {path === '/dispositivos' && <Devices account={hydration} />}
+      {path === '/dispositivos' && (useFirebaseBackend ? <section className="nc-extra-card"><h2>Lembretes em preparação</h2><p>O envio de notificações ainda não foi habilitado neste ambiente.</p></section> : <Devices account={hydration} />)}
     </div>
   </>;
 }
