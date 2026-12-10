@@ -1,19 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
-    function own(uid) { return verified() && request.auth.uid == uid; }
+    function allowed() {
+      return request.auth != null && exists(/databases/$(database)/documents/access/$(request.auth.uid));
+    }
+    function own(uid) { return allowed() && request.auth.uid == uid; }
     function membership(uid) { return /databases/$(database)/documents/memberships/$(uid); }
     function space(id) { return /databases/$(database)/documents/spaces/$(id); }
     function invitation(code) { return /databases/$(database)/documents/invites/$(code); }
     function validCode(code) { return code is string && code.matches('^[a-f0-9]{32}$'); }
     function member(id) {
-      return verified() && (get(space(id)).data.owner == request.auth.uid || get(space(id)).data.partner == request.auth.uid);
+      return allowed() && (get(space(id)).data.owner == request.auth.uid || get(space(id)).data.partner == request.auth.uid);
     }
     function afterMember(uid, id) {
       return existsAfter(membership(uid)) && getAfter(membership(uid)).data.spaceId == id;
     }
     function boundedText(t, n) { return t is string && t.size() <= n; }
+
+    match /access/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
 
     match /users/{uid}/settings/hydration {
       allow read: if own(uid);
@@ -48,14 +54,14 @@ service cloud.firestore {
     }
     match /spaces/{id} {
       allow get: if member(id);
-      allow create: if verified() && request.resource.data.keys().hasOnly(['owner','partner','inviteCode','createdAt'])
+      allow create: if allowed() && request.resource.data.keys().hasOnly(['owner','partner','inviteCode','createdAt'])
         && request.resource.data.owner == request.auth.uid && request.resource.data.partner == null
         && !exists(membership(request.auth.uid)) && afterMember(request.auth.uid,id)
         && request.resource.data.createdAt == request.time && validCode(request.resource.data.inviteCode)
         && existsAfter(invitation(request.resource.data.inviteCode))
         && getAfter(invitation(request.resource.data.inviteCode)).data.spaceId == id
         && getAfter(invitation(request.resource.data.inviteCode)).data.owner == request.auth.uid;
-      allow update: if verified() && resource.data.owner != request.auth.uid
+      allow update: if allowed() && resource.data.owner != request.auth.uid
         && resource.data.partner == null && request.resource.data.partner == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['partner'])
         && !exists(membership(request.auth.uid)) && afterMember(request.auth.uid,id)
@@ -85,16 +91,16 @@ service cloud.firestore {
       }
     }
     match /invites/{code} {
-      allow get: if verified() && validCode(code) && resource.data.expiresAt > request.time
+      allow get: if allowed() && validCode(code) && resource.data.expiresAt > request.time
         && !exists(membership(request.auth.uid));
-      allow create: if verified() && validCode(code) && request.resource.data.keys().hasOnly(['owner','spaceId','expiresAt'])
+      allow create: if allowed() && validCode(code) && request.resource.data.keys().hasOnly(['owner','spaceId','expiresAt'])
         && request.resource.data.owner == request.auth.uid && boundedText(request.resource.data.spaceId,64)
         && !exists(membership(request.auth.uid))
         && existsAfter(space(request.resource.data.spaceId)) && getAfter(space(request.resource.data.spaceId)).data.owner == request.auth.uid
         && getAfter(space(request.resource.data.spaceId)).data.inviteCode == code
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(25,'h');
-      allow delete: if verified() && resource.data.owner != request.auth.uid && resource.data.expiresAt > request.time
+      allow delete: if allowed() && resource.data.owner != request.auth.uid && resource.data.expiresAt > request.time
         && !exists(membership(request.auth.uid)) && afterMember(request.auth.uid,resource.data.spaceId)
         && getAfter(space(resource.data.spaceId)).data.partner == request.auth.uid;
     }

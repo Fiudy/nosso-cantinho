@@ -14,10 +14,14 @@ before(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Use npm run test:firebase.');
   env = await initializeTestEnvironment({projectId,firestore:{rules:readFileSync('firestore.rules','utf8')}});
   await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db=context.firestore();
+    await Promise.all(['agua-a','agua-b','meta-a','meta-b','par-a','par-b'].map(uid => setDoc(doc(db,'access',uid), {name:'Teste'})));
+  });
 });
 after(async () => { await env?.cleanup(); });
 
-test('hidratação é só do perfil verificado e valida volume e timestamp', async () => {
+test('hidratação é só do perfil autorizado e valida volume e timestamp', async () => {
   const a=verified('agua-a');
   const b=verified('agua-b');
   const docPath=['users','agua-a','water','sample'];
@@ -25,7 +29,11 @@ test('hidratação é só do perfil verificado e valida volume e timestamp', asy
   await assertSucceeds(getDocs(collection(a,'users','agua-a','water')));
   await assertFails(getDoc(doc(b,...docPath)));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),...docPath)));
-  await assertFails(getDoc(doc(env.authenticatedContext('agua-a',{email_verified:false}).firestore(),...docPath)));
+  await assertSucceeds(getDoc(doc(env.authenticatedContext('agua-a',{email_verified:false}).firestore(),...docPath)));
+  await assertFails(getDoc(doc(a,'access','agua-b')));
+  await assertFails(setDoc(doc(a,'access','agua-a'),{name:'Troca'}));
+  await assertFails(setDoc(doc(verified('outra'),'users','outra','settings','hydration'),{goalMl:1800}));
+  await assertFails(setDoc(doc(verified('outra'),'access','outra'),{name:'Intruso'}));
   await assertFails(setDoc(doc(a,'users','agua-a','water','volume-invalido'),{amountMl:2001,consumedAt:serverTimestamp()}));
   await assertFails(setDoc(doc(a,'users','agua-a','water','data-invalida'),{amountMl:100,consumedAt:Timestamp.fromMillis(0)}));
 });

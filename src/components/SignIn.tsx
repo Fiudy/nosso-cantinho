@@ -6,9 +6,11 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { authenticateAccount } from '@/lib/backend/auth';
+import { useFirebaseBackend } from '@/lib/backend/firebase';
 
-export function SignIn({ createAccount = false }: { createAccount?: boolean }) {
+export function SignIn({ createAccount: requestedSignup = false }: { createAccount?: boolean }) {
   const router = useRouter();
+  const createAccount = requestedSignup && !useFirebaseBackend;
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
@@ -41,7 +43,7 @@ export function SignIn({ createAccount = false }: { createAccount?: boolean }) {
       const result = await authenticateAccount(email,password,createAccount ? displayName : undefined);
       if (result.kind === 'error') {
         const text = result.code === 'invalid_credentials' ? 'E-mail ou senha incorretos.'
-          : result.code === 'email_not_confirmed' ? 'Confirme seu e-mail antes de entrar.'
+          : result.code === 'access_closed' ? 'O acesso é exclusivo do casal.'
           : result.code === 'weak_password' ? 'Escolha uma senha mais forte.'
           : result.code === 'unavailable' ? 'O acesso está indisponível neste ambiente.'
           : 'Não foi possível concluir agora. Confira os dados e tente novamente.';
@@ -83,7 +85,7 @@ export function SignIn({ createAccount = false }: { createAccount?: boolean }) {
         <button className="nc-primary" disabled={busy} type="submit">{busy ? 'Aguarde…' : createAccount ? 'Criar conta' : 'Entrar'}</button>
       </form>
       {feedback && <p className="nc-auth-feedback" role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
-      <p className="nc-auth-switch">{createAccount ? 'Já tem conta? ' : 'Ainda não tem conta? '}<Link href={createAccount ? '/login' : '/cadastro'}>{createAccount ? 'Entre aqui' : 'Criar meu acesso'}</Link></p>
+      {!useFirebaseBackend && <p className="nc-auth-switch">{createAccount ? 'Já tem conta? ' : 'Ainda não tem conta? '}<Link href={createAccount ? '/login' : '/cadastro'}>{createAccount ? 'Entre aqui' : 'Criar meu acesso'}</Link></p>}
       <div className="nc-private-note"><LockKeyhole size={19} /><p>Sua hidratação é privada. Vocês só compartilham a lista de compras depois do convite.</p></div>
     </div>
   </main>;

@@ -1,5 +1,6 @@
 'use client';
-import { createUserWithEmailAndPassword, onIdTokenChanged, sendEmailVerification, signInWithEmailAndPassword, signOut, updateProfile } from 'firebase/auth';
+import { onIdTokenChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { doc, getDocFromServer } from 'firebase/firestore';
 import { getFirebaseServices, useFirebaseBackend } from './firebase';
 import { createClient } from '@/lib/supabase';
 
@@ -16,24 +17,20 @@ export async function authenticateAccount(email: string, password: string, name?
   if (useFirebaseBackend) {
     const services = getFirebaseServices();
     if (!services) return { kind: 'error', code: 'unavailable' };
-    const { auth } = services;
+    const { auth, db } = services;
+    if (name !== undefined) return { kind: 'error', code: 'access_closed' };
     try {
-      if (name !== undefined) {
-        const { user } = await createUserWithEmailAndPassword(auth, email, password);
-        try {
-          await updateProfile(user, { displayName: name });
-          await sendEmailVerification(user);
-        } finally {
-          await signOut(auth);
-        }
-        return { kind: 'verification-sent' };
-      }
       const { user } = await signInWithEmailAndPassword(auth, email, password);
-      if (!user.emailVerified) {
+      const access = await getDocFromServer(doc(db, 'access', user.uid)).catch(async (error: unknown) => {
         await signOut(auth);
-        return { kind: 'error', code: 'email_not_confirmed' };
+        throw error;
+      });
+      if (!access.exists()) {
+        await signOut(auth);
+        return { kind: 'error', code: 'invalid_credentials' };
       }
-      return { kind: 'signed-in', name: user.displayName ?? '' };
+      const displayName: unknown = access.data().name;
+      return { kind: 'signed-in', name: typeof displayName === 'string' ? displayName : '' };
     } catch (error) {
       const code = errorCode(error);
       if (['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-login-credentials'].includes(code)) return {kind:'error',code:'invalid_credentials'};
@@ -55,7 +52,16 @@ export async function authenticateAccount(email: string, password: string, name?
 export function watchAccount(change: (id: string | null) => void) {
   if (useFirebaseBackend) {
     const services = getFirebaseServices();
-    if (services) return onIdTokenChanged(services.auth, (user) => change(user?.emailVerified ? user.uid : null), () => change(null));
+    if (services) {
+      let generation = 0;
+      const unsubscribe = onIdTokenChanged(services.auth, async (user) => {
+        const current = ++generation;
+        if (!user) { change(null); return; }
+        const access = await getDocFromServer(doc(services.db, 'access', user.uid)).catch(() => null);
+        if (generation === current) change(access?.exists() ? user.uid : null);
+      }, () => { generation++; change(null); });
+      return () => { generation++; unsubscribe(); };
+    }
     change(null);
     return () => {};
   }
