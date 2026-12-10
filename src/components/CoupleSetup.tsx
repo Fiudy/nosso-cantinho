@@ -24,6 +24,12 @@ export function CoupleSetup() {
     }
     const { data } = await supabase.from('couple_members').select('couple_id, role').eq('user_id', id).maybeSingle();
     setMembership(data as Membership | null);
+    if (data?.role === 'owner') {
+      const { data: pendingInvite } = await supabase.rpc('get_couple_invite');
+      setInviteCode(typeof pendingInvite === 'string' ? pendingInvite : '');
+    } else {
+      setInviteCode('');
+    }
   }, [supabase]);
 
   useEffect(() => {
@@ -79,7 +85,7 @@ export function CoupleSetup() {
 
   if (!supabase) return <section className="couple-setup"><LockKeyhole /><div><b>Conexão ainda não configurada</b><small>Adicione as variáveis do Supabase para habilitar o espaço compartilhado.</small></div></section>;
   if (!userId) return <section className="couple-setup"><LockKeyhole /><div><b>Entre na sua conta primeiro</b><small>Depois vocês poderão criar ou aceitar um convite para conectar os dois perfis.</small></div></section>;
-  if (membership) return <section className="couple-connected"><div className="couple-connected-icon"><HeartHandshake /></div><div><b>Espaço compartilhado ativo</b><small>Seu perfil está conectado ao cantinho do casal. Dados pessoais continuam privados por padrão.</small></div><Check size={18} /></section>;
+  if (membership) return <section className="couple-connected-wrap"><section className="couple-connected"><div className="couple-connected-icon"><HeartHandshake /></div><div><b>Espaço compartilhado ativo</b><small>Seu perfil está conectado ao cantinho do casal. Dados pessoais continuam privados por padrão.</small></div><Check size={18} /></section>{inviteCode && <div className="invite-code"><span><small>CONVITE DE USO ÚNICO</small><strong>{inviteCode}</strong></span><button onClick={copyInvite} aria-label="Copiar convite">{copied ? <Check /> : <Copy />}</button></div>}</section>;
 
   return <section className="couple-setup-card">
     <div className="couple-setup-title"><UsersRound /><div><b>Conectar nossos perfis</b><small>Um cria o espaço e o outro entra com um convite de uso único.</small></div></div>
