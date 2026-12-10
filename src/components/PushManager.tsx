@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BellRing, Check, Smartphone } from 'lucide-react';
+import { createClient } from '@/lib/supabase';
 
 function decodeBase64Url(value: string) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -14,7 +15,21 @@ export function PushManager() {
   const [state, setState] = useState<'idle' | 'busy' | 'enabled' | 'unsupported' | 'error'>('idle');
   const [message, setMessage] = useState('');
 
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let active = true;
+    navigator.serviceWorker.getRegistration('/sw.js').then(async (registration) => {
+      const existing = await registration?.pushManager.getSubscription();
+      if (active && existing) setState('enabled');
+    });
+    return () => { active = false; };
+  }, []);
+
   const enable = async () => {
+    if (!supabase) { setState('error'); setMessage('Configure o Supabase antes de ativar os lembretes.'); return; }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setState('error'); setMessage('Entre na sua conta antes de ativar os lembretes.'); return; }
+
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       setState('unsupported');
       setMessage('Este navegador não oferece suporte a notificações push.');
@@ -73,8 +88,9 @@ export function PushManager() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ endpoint: subscription.endpoint }),
         });
-        if (!response.ok) throw new Error('Não foi possível remover este dispositivo da sua conta.');
-        await subscription.unsubscribe();
+        if (response.ok) await subscription.unsubscribe();
+        else if (response.status === 401) await subscription.unsubscribe();
+        else throw new Error('Não foi possível remover este dispositivo da sua conta.');
       }
       setState('idle');
       setMessage('Lembretes desativados neste dispositivo.');
