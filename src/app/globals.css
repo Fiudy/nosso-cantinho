@@ -23,3 +23,5 @@
 .push-manager-copy{display:grid;gap:3px;flex:1;min-width:140px}.push-manager-copy b{font-size:11px;color:#536c4d}.push-manager-copy small{font-size:9px;line-height:1.45;color:#7e8c74}
 .push-manager>button{display:flex;align-items:center;gap:5px;border:0;border-radius:11px;padding:9px 11px;background:#6b8f60;color:#fff;font-size:10px;font-weight:900}.push-manager>button:disabled{opacity:.7;cursor:default}
 .push-manager>p{width:100%;margin:0;font-size:9px;line-height:1.4;color:#788571}
+
+.push-manager>button.push-disable{background:#fff;color:#7d7771;border:1px solid #dfe6d7}
