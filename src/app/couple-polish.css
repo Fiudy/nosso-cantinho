@@ -91,3 +91,32 @@
 }
 
 .water-action-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Recipe catalogue: original category artwork is distinct from dish photography. */
+.nc-recipe-category-cover{isolation:isolate;position:relative;display:grid;place-items:center;width:100%;aspect-ratio:4/3;overflow:hidden;background:var(--cover-tint,#e9eddd);color:var(--cover-ink,#42583b)}
+.nc-recipe-category-cover::after,.nc-recipe-category-cover::before{content:"";position:absolute;z-index:-1;width:68%;aspect-ratio:1;border:1px solid currentColor;border-radius:100%;opacity:.26}
+.nc-recipe-category-cover::before{width:53%;background:#fff6;opacity:.55;border-color:#fff}
+.nc-recipe-category-cover svg{width:32%;height:auto;max-width:64px}
+.nc-recipe-category-cover[data-cover=cafe]{--cover-tint:#f5dfc9;--cover-ink:#70452e}
+.nc-recipe-category-cover[data-cover=almoco]{--cover-tint:#efe8c9;--cover-ink:#70551d}
+.nc-recipe-category-cover[data-cover=jantar]{--cover-tint:#e5e3ef;--cover-ink:#51466c}
+.nc-recipe-category-cover[data-cover=lanche]{--cover-tint:#e4ecd7;--cover-ink:#42583b}
+.nc-recipe-category-cover[data-cover=sobremesa]{--cover-tint:#f4dae5;--cover-ink:#783850}
+.nc-recipe-library .nc-recipe-category-cover{height:100%;min-height:76px;aspect-ratio:1}
+.nc-recipe-library .brief-recipe-link{grid-template-columns:minmax(62px,26%) minmax(0,1fr)}
+.nc-recipe-library .brief-recipe-link>img{min-height:80px;max-height:123px}
+.nc-recipe-library .brief-recipe-link>span{padding:8px 0}
+.brief-detail>.nc-recipe-category-cover{border-radius:18px;aspect-ratio:3/1;min-height:96px;max-height:170px}
+.brief-detail>.nc-recipe-category-cover::after{width:180px}
+.brief-detail>.nc-recipe-category-cover::before{width:135px}
+.nc-recipe-origin.brief-pills{padding:3px;background:#ecdfd4;border-radius:13px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.nc-recipe-origin.brief-pills button{height:auto;min-height:44px;white-space:normal;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px}
+.nc-recipe-origin svg{flex:none}
+.nc-recipe-filters{display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.nc-recipe-filters .brief-pills{width:100%}
+.nc-recipe-filters .brief-pills button{min-height:42px;flex:0 0 auto;padding-inline:11px}
+.nc-recipe-quick,.nc-recipe-more{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:#fff8f2;border:1px solid #c9a598;color:#6a1737;padding:6px 12px;border-radius:12px;font-weight:850}
+.nc-recipe-quick[aria-pressed=true]{background:#742443;color:#fff;border-color:#742443}
+.nc-recipe-list-status{display:flex;align-items:baseline;justify-content:space-between;gap:9px}
+.nc-recipe-list-status small{color:#66514a;white-space:nowrap;font-weight:750}
+.nc-recipe-more:focus-visible,.nc-recipe-quick:focus-visible{outline:2px solid #711e43;outline-offset:2px}
