@@ -41,6 +41,16 @@ service cloud.firestore {
       allow create: if own(uid) && request.resource.data.keys().hasOnly(['amountMl','consumedAt'])
         && request.resource.data.amountMl is int && request.resource.data.amountMl >= 30
         && request.resource.data.amountMl <= 2000 && request.resource.data.consumedAt == request.time;
+      allow update: if own(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountMl'])
+        && request.resource.data.amountMl is int && request.resource.data.amountMl >= 30 && request.resource.data.amountMl <= 2000;
+      allow delete: if own(uid);
+    }
+    match /users/{uid}/favorites/{recipeId} {
+      allow read: if own(uid);
+      allow create, update: if own(uid) && recipeId.matches('^[a-z0-9-]{1,120}$')
+        && request.resource.data.keys().hasOnly(['savedAt'])
+        && request.resource.data.savedAt == request.time;
+      allow delete: if own(uid);
     }
     match /memberships/{uid} {
       allow get: if own(uid);

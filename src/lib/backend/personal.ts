@@ -1,6 +1,6 @@
 'use client';
 
-import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { getFirebaseServices, useFirebaseBackend } from './firebase';
 import { createClient } from '@/lib/supabase';
 
@@ -73,4 +73,27 @@ export async function storeFoodPreference(uid:string, key:keyof FoodPreferences,
   const {data,error} = await supabase().from('food_preferences').upsert({user_id:uid,[key]:value,updated_at:new Date().toISOString()}).select('dietary_style,allergies,preferred_ingredients').single();
   if (error) throw error;
   return data;
+}
+
+export async function editWaterLog(uid:string, id:string, amountMl:number | null) {
+  if (amountMl !== null && (!Number.isInteger(amountMl) || amountMl < 30 || amountMl > 2000)) throw new Error('Volume inválido.');
+  if (useFirebaseBackend) {
+    const entry = doc(db(),'users',uid,'water',id);
+    if (amountMl === null) await deleteDoc(entry);
+    else await updateDoc(entry,{amountMl});
+    return;
+  }
+  const logs = supabase().from('water_logs');
+  const {error} = await (amountMl === null ? logs.delete() : logs.update({amount_ml:amountMl})).eq('user_id',uid).eq('id',id);
+  if (error) throw error;
+}
+
+export async function readFavorites(uid:string): Promise<string[]> {
+  const snapshot = await getDocs(collection(db(),'users',uid,'favorites'));
+  return snapshot.docs.map(entry => entry.id);
+}
+export async function storeFavorite(uid:string, id:string, saved:boolean) {
+  const entry = doc(db(),'users',uid,'favorites',id);
+  if (saved) await setDoc(entry,{savedAt:serverTimestamp()});
+  else await deleteDoc(entry);
 }

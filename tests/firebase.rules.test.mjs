@@ -77,3 +77,33 @@ test('convite é explícito, de uso único, e apenas duas contas compartilham co
   await assertSucceeds(getDocs(collection(b,'spaces',pair,'meals')));
   await assertFails(getDocs(collection(outsider,'spaces',pair,'meals')));
 });
+
+test('somente o titular corrige o volume ou exclui o próprio registro', async () => {
+  const a = verified('agua-a'), b = verified('agua-b');
+  const p = ['users','agua-a','water','corrigir'];
+  const entry = doc(a,...p);
+  await assertSucceeds(setDoc(entry,{amountMl:250,consumedAt:serverTimestamp()}));
+  const consumedAt = (await getDoc(entry)).data().consumedAt;
+  await assertFails(setDoc(doc(b,...p),{amountMl:300},{merge:true}));
+  await assertFails(deleteDoc(doc(b,...p)));
+  await assertFails(setDoc(entry,{amountMl:10},{merge:true}));
+  await assertFails(setDoc(entry,{consumedAt:Timestamp.fromMillis(0)},{merge:true}));
+  await assertSucceeds(setDoc(entry,{amountMl:300},{merge:true}));
+  const result = (await getDoc(entry)).data();
+  assert.equal(result.amountMl,300);
+  assert.ok(result.consumedAt.isEqual(consumedAt));
+  await assertSucceeds(deleteDoc(entry));
+  assert.equal((await getDoc(entry)).exists(),false);
+});
+
+test('favoritos usam identificador estável e ficam privados por conta', async () => {
+  const a = verified('agua-a'), b = verified('agua-b');
+  const p = ['users','agua-a','favorites','meal-12345'];
+  await assertFails(setDoc(doc(b,...p),{savedAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(a,'users','agua-a','favorites','Receita inválida'),{savedAt:serverTimestamp()}));
+  await assertSucceeds(setDoc(doc(a,...p),{savedAt:serverTimestamp()}));
+  await assertSucceeds(getDocs(collection(a,'users','agua-a','favorites')));
+  await assertFails(getDoc(doc(b,...p)));
+  await assertFails(deleteDoc(doc(b,...p)));
+  await assertSucceeds(deleteDoc(doc(a,...p)));
+});

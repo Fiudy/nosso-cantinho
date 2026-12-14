@@ -30,3 +30,10 @@ Para testar o app no browser, inicie `npx firebase emulators:start --project dem
 2. Configurar o SDK Web com as variáveis `NEXT_PUBLIC_FIREBASE_*` no Preview (sem emulador). Não usar chave administrativa no cliente.
 3. Aplicar as regras, testar os dois logins provisionados e verificar isolamento e integralidade dos dados. Checar se há contas/dados Supabase a importar. Não basta trocar a URL: sessões, identidades e push precisam de plano de migração.
 4. Configurar Web Push e executar o teste físico, ou deliberadamente deixá-lo fora do primeiro lançamento. Somente depois ligar o Firebase em produção. Para reverter a seleção, restaurar as variáveis do provedor anterior e redeployar o commit validado; não apagar dados em nenhum provedor.
+
+### Dados reais: Home, hidratação e favoritos
+
+- Água e histórico fecham o dia no horário de Salvador. O titular pode corrigir apenas o volume (a data fica intacta) ou confirmar a exclusão no histórico.
+- Favoritos pessoais usam `users/{uid}/favorites/{recipeId}`. Receitas do catálogo usam o slug interno; externas usam o ID do TheMealDB. Sem migração automática de favoritos locais antigos, pois não identificam o titular. O caminho legado continua inalterado.
+- Publicação: aplicar primeiro as regras novas e compatíveis com o frontend atual, depois promover o frontend; validar em duas sessões. Reverter o frontend antes das regras, se necessário. A mudança não liga notificações e não altera compras ou refeições.
+- Os testes de regras sempre usam `demo-nosso-cantinho`. Teste adicional de fuso: `TZ=Asia/Tokyo node --test tests/hydration-calendar.test.mjs`.
