@@ -107,3 +107,19 @@ test('favoritos usam identificador estável e ficam privados por conta', async (
   await assertFails(deleteDoc(doc(b,...p)));
   await assertSucceeds(deleteDoc(doc(a,...p)));
 });
+
+test('onboarding: medidas e meta são privadas, validadas juntas e compatíveis com metas antigas', async () => {
+  const a = verified('meta-a'), b = verified('meta-b');
+  const path = ['users', 'meta-a', 'settings', 'hydration'];
+  const profile = { goalMl: 2450, weightGrams: 70000, heightCm: 170 };
+  await assertSucceeds(setDoc(doc(a,...path), { goalMl: 2300 }));
+  await assertFails(setDoc(doc(a,...path), { goalMl: 2450, weightGrams: 70000 }));
+  await assertFails(setDoc(doc(a,...path), { ...profile, heightCm: 20 }));
+  await assertFails(setDoc(doc(a,...path), { ...profile, weightGrams: 999999 }));
+  await assertFails(setDoc(doc(a,...path), { ...profile, extra: true }));
+  await assertSucceeds(setDoc(doc(a,...path), profile));
+  await assertFails(getDoc(doc(b,...path)));
+  await assertFails(setDoc(doc(b,...path), profile));
+  await assertSucceeds(setDoc(doc(a,...path), { goalMl: 2500 }, { merge: true }));
+  assert.equal((await getDoc(doc(a,...path))).data().weightGrams, 70000);
+});

@@ -5,6 +5,7 @@ import type { useHydration } from '@/hooks/useHydration';
 import type { ExtraPage } from '@/lib/screens';
 import { WeeklyPlan } from './WeeklyPlan';
 import { NutritionLookup } from './NutritionLookup';
+import { AccountPassword } from './AccountPassword';
 import { Goal, History } from './HydrationScreens';
 import { FirebaseCouple, FirebaseProgress } from './FirebaseSpace';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
@@ -19,6 +20,7 @@ const intro: Record<ExtraPage,{title:string; kicker:string; summary:string; illu
   '/agua/meta': {title:'Meta de hidratação', kicker:'NO SEU RITMO', summary:'Defina quanto você quer acompanhar por dia, sem pressão.', illustration:'bottle', back:'/agua', icon:'water'},
   '/casal': {title:'Nosso espaço', kicker:'VIDA A DOIS', summary:'Um convite conecta as contas. Cada pessoa continua com seu próprio acesso.', illustration:'couple', back:'/perfil', icon:'heart'},
   '/casal/progresso': {title:'Progresso do casal', kicker:'PEQUENOS PASSOS', summary:'Vejam como andam as refeições e a lista de compras em conjunto.', illustration:'celebrating', back:'/casal', icon:'habits'},
+  '/seguranca': {title:'Segurança da conta', kicker:'SEU ACESSO', summary:'Escolha uma senha para a conta em que você está conectado.', illustration:'mini', back:'/perfil', icon:'profile'},
   '/privacidade': {title:'Privacidade', kicker:'CADA UM COM SEU ESPAÇO', summary:'Entenda o que é individual e o que aparece para os dois.', illustration:'mini', back:'/perfil', icon:'profile'},
   '/dispositivos': {title:'Dispositivos', kicker:'LEMBRETES', summary:'Veja onde seus avisos estão ativos e configure este aparelho.', illustration:'couple-water', back:'/notificacoes', icon:'bell'},
 };
@@ -41,6 +43,7 @@ export function ExtraScreen({path, hydration}: {path: ExtraPage; hydration:Retur
       {path === '/agua/meta' && <Goal hydration={hydration} />}
       {path === '/casal' && (useFirebaseBackend ? <FirebaseCouple /> : <Couple account={hydration} />)}
       {path === '/casal/progresso' && (useFirebaseBackend ? <FirebaseProgress /> : <CoupleProgress account={hydration} />)}
+      {path === '/seguranca' && <AccountPassword uid={hydration.userId} />}
       {path === '/privacidade' && <Privacy />}
       {path === '/dispositivos' && (useFirebaseBackend ? <section className="nc-extra-card"><h2>Lembretes em preparação</h2><p>O envio de notificações ainda não foi habilitado neste ambiente.</p></section> : <Devices account={hydration} />)}
     </div>

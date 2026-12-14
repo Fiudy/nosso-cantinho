@@ -24,9 +24,15 @@ service cloud.firestore {
     match /users/{uid}/settings/hydration {
       allow read: if own(uid);
       allow create, update: if own(uid)
-        && request.resource.data.keys().hasOnly(['goalMl'])
+        && request.resource.data.keys().hasOnly(['goalMl','weightGrams','heightCm'])
         && request.resource.data.goalMl is int
-        && request.resource.data.goalMl >= 250 && request.resource.data.goalMl <= 8000;
+        && request.resource.data.goalMl >= 250 && request.resource.data.goalMl <= 8000
+        && (!request.resource.data.keys().hasAny(['weightGrams','heightCm'])
+          || (request.resource.data.keys().hasAll(['weightGrams','heightCm'])
+            && request.resource.data.weightGrams is int
+            && request.resource.data.weightGrams >= 30000 && request.resource.data.weightGrams <= 300000
+            && request.resource.data.heightCm is int
+            && request.resource.data.heightCm >= 100 && request.resource.data.heightCm <= 250));
     }
     match /users/{uid}/settings/food {
       allow read: if own(uid);

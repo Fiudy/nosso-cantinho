@@ -2,7 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { authenticateAccount } from '@/lib/backend/auth';
@@ -70,7 +70,6 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
 
   return <main id="conteudo" className="nc-auth">
     <div className="nc-auth-art">
-      <Link href="/" className="nc-auth-back"><ArrowLeft size={19} /> Voltar ao início</Link>
       <div className="nc-auth-brand"><Image src="/assets/brief/app-icon.webp" width={43} height={44} alt="" /><b>Nosso Cantinho</b></div>
       <Image className="nc-auth-couple" src="/assets/brief/hero-couple.webp" width={577} height={342} alt="" priority />
     </div>

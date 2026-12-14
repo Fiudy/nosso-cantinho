@@ -1,3 +1,4 @@
+import { foodAccessError } from '@/lib/backend/food-request';
 import { NextRequest, NextResponse } from 'next/server';
 
 type MealDetail = {
@@ -11,7 +12,9 @@ type MealDetail = {
   [key: `strIngredient${number}` | `strMeasure${number}`]: string | null | undefined;
 };
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const accessError = await foodAccessError(request);
+  if (accessError) return accessError;
   const { id } = await context.params;
   if (!/^\d{1,12}$/.test(id)) return NextResponse.json({ error: 'Identificador inválido.' }, { status: 400 });
 

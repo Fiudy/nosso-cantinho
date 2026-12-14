@@ -1,8 +1,9 @@
 'use client';
 
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { getFirebaseServices, useFirebaseBackend } from './firebase';
 import { createClient } from '@/lib/supabase';
+import { validHydrationSetup, type HydrationSetup } from '@/lib/hydration-setup';
 
 export type WaterLog = {id:string; consumed_at:string; amount_ml:number};
 export type FoodPreferences = {dietary_style:string | null; allergies:string[]; preferred_ingredients:string[]};
@@ -42,7 +43,7 @@ export async function readHydrationGoal(uid:string) {
 }
 export async function storeHydrationGoal(uid:string, goalMl:number) {
   if (useFirebaseBackend) {
-    await setDoc(doc(db(),'users',uid,'settings','hydration'),{goalMl});
+    await setDoc(doc(db(),'users',uid,'settings','hydration'),{goalMl},{merge:true});
     return;
   }
   const {error} = await supabase().from('hydration_goals').upsert({user_id:uid,daily_goal_ml:goalMl,updated_at:new Date().toISOString()});
@@ -96,4 +97,22 @@ export async function storeFavorite(uid:string, id:string, saved:boolean) {
   const entry = doc(db(),'users',uid,'favorites',id);
   if (saved) await setDoc(entry,{savedAt:serverTimestamp()});
   else await deleteDoc(entry);
+}
+
+export async function readHydrationSetup(uid: string): Promise<{ profile: HydrationSetup | null; previousGoal: number | null }> {
+  const data = (await getDocFromServer(doc(db(), 'users', uid, 'settings', 'hydration'))).data();
+  const goal = data?.goalMl;
+  return {
+    profile: validHydrationSetup(data) ? { weightGrams: data.weightGrams, heightCm: data.heightCm, goalMl: data.goalMl } : null,
+    previousGoal: typeof goal === 'number' && Number.isInteger(goal) && goal >= 250 && goal <= 8000 ? goal : null,
+  };
+}
+
+export async function storeHydrationSetup(uid: string, profile: HydrationSetup) {
+  if (!validHydrationSetup(profile)) throw new Error('Informe medidas válidas.');
+  const firebase = getFirebaseServices();
+  if (firebase?.auth.currentUser?.uid !== uid) throw new Error('Sessão indisponível.');
+  await setDoc(doc(db(), 'users', uid, 'settings', 'hydration'), {
+    weightGrams: profile.weightGrams, heightCm: profile.heightCm, goalMl: profile.goalMl,
+  }, {merge:true});
 }
