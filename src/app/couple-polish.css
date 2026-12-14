@@ -112,3 +112,10 @@
 .nc-recipe-list-status{display:flex;align-items:baseline;justify-content:space-between;gap:9px}
 .nc-recipe-list-status small{color:#66514a;white-space:nowrap;font-weight:750}
 .nc-recipe-more:focus-visible,.nc-recipe-quick:focus-visible{outline:2px solid #711e43;outline-offset:2px}
+
+/* Real photos are source-credited and kept apart from generated illustrations. */
+.nc-recipe-real-photo{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#edddcb}
+.nc-recipe-library .brief-recipe-link>.nc-recipe-real-photo{height:100%;max-height:123px;aspect-ratio:1}
+.nc-recipe-credit-figure .nc-recipe-real-photo{max-height:350px;border-radius:17px}
+.nc-recipe-credit-figure figcaption{text-align:left;line-height:1.5;overflow-wrap:anywhere}
+.nc-recipe-credit-figure a{color:#6a1737;text-decoration:underline;text-underline-offset:2px}

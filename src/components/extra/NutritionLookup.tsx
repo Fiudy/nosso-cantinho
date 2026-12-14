@@ -1,4 +1,6 @@
 'use client';
+
+import { CantinhoSelect } from '@/components/CantinhoSelect';
 import { fetchFood } from '@/lib/backend/food-client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -126,12 +128,8 @@ export function NutritionLookup() {
             minLength={mode === 'name' ? category && source === 'taco' ? undefined : 2 : 8} maxLength={mode === 'name' ? 80 : 14} required={!category || source !== 'taco' || mode === 'code'} />
         </label>
         {mode === 'name' && source === 'taco' && categories.length > 0 &&
-          <label>Categoria
-            <select value={category} onChange={event => setCategory(event.target.value)}>
-              <option value="">Todas as categorias</option>
-              {categories.map(item => <option value={item.name} key={item.name}>{item.name} ({item.foods})</option>)}
-            </select>
-          </label>}
+          <CantinhoSelect label="Categoria" value={category} onValueChange={setCategory}
+            options={[{value:'',label:'Todas as categorias'},...categories.map(item=>({value:item.name,label:`${item.name} (${item.foods})`}))]} />}
 
         <button type="submit" className="nc-primary" disabled={pending}>{mode === 'name' ? <Search size={19} /> : <Barcode size={21} />}{pending ? 'Buscando…' : 'Consultar alimento'}</button>
       </form>

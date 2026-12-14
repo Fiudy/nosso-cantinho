@@ -1,5 +1,7 @@
 'use client';
 
+import { CantinhoSelect } from '@/components/CantinhoSelect';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
@@ -239,9 +241,7 @@ export function SharedShoppingList() {
       <form className="shared-add-form" onSubmit={addItem}>
         <input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} placeholder="Adicionar produto..." aria-label="Nome do produto" required />
         <input value={quantity} onChange={(event) => setQuantity(event.target.value)} maxLength={50} placeholder="Qtd. (opcional)" aria-label="Quantidade" />
-        <select value={category} onChange={(event) => setCategory(event.target.value as Category)} aria-label="Categoria">
-          {CATEGORIES.map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
+        <CantinhoSelect<Category> label="Categoria" hideLabel value={category} onValueChange={setCategory} options={CATEGORIES.map(value=>({value,label:value}))} disabled={busy} />
         <button type="submit" disabled={busy || !name.trim()} aria-label="Adicionar item"><Plus size={20} /></button>
       </form>
       <div className="shopping-summary-line"><span>{checkedCount} de {items.length} itens marcados</span><span><Check size={14} /> Sincronizado entre vocês</span></div>

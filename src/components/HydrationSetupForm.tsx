@@ -42,7 +42,7 @@ export function HydrationSetupForm({ uid, profile, previousGoal, editing, signin
     finally { savingRef.current = false; setSaving(false); }
   }
 
-  return <main id="conteudo" className="nc-auth nc-hydration-setup">
+  return <main id="conteudo" className="nc-auth nc-hydration-setup nc-auth-arrive">
     <div className="nc-auth-art">
       <div className="nc-auth-brand"><Image src="/assets/brief/app-icon.webp" width={43} height={44} alt="" /><b>Nosso Cantinho</b></div>
       <Image className="nc-setup-art" src="/assets/brief/couple-water.webp" width={340} height={255} alt="" priority />

@@ -36,6 +36,9 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
         data => { if (generation === current) setAccess({state:'ready',uid,...data}); },
         () => { if (generation === current) setAccess({state:'error',uid}); },
       );
+    }, (uid) => {
+      generation++;
+      setAccess(old => old.state === 'ready' && old.uid === uid ? old : {state:'checking'});
     });
     return () => { generation++; stop(); };
   }, [retry]);
@@ -53,6 +56,7 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
     finally { setSigningOut(false); }
   }
 
+  if (signingOut) return <main id="conteudo" aria-busy="true" />;
   if (access.state === 'ready' && hydrationSetupEnabled && (!access.profile || editing)) {
     const uid = access.uid;
     return <HydrationSetupForm key={uid} uid={uid} profile={access.profile} previousGoal={access.previousGoal}
@@ -62,7 +66,7 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
         if (editing) router.replace('/agua/meta');
       }} />;
   }
-  if (access.state === 'ready' && !editing) return <Cantinho key={access.uid} pathname={pathname} />;
+  if (access.state === 'ready' && !editing) return <Cantinho key={access.uid} pathname={pathname} onSignOut={leave} signOutError={signOutError} />;
   if (access.state !== 'error') return <main id="conteudo" aria-busy="true" />;
   return <main id="conteudo" className="nc-auth nc-auth-wait"><div className="nc-auth-panel">
     <p className="nc-eyebrow">NOSSO CANTINHO</p>

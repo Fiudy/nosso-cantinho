@@ -1,5 +1,7 @@
 'use client';
 
+import { CantinhoSelect } from '@/components/CantinhoSelect';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, HeartHandshake, Plus, Trash2 } from 'lucide-react';
@@ -98,7 +100,7 @@ export function FirebaseShopping({onLogin,onCelebrate}:{onLogin:()=>void;onCeleb
       <label>Produto<input value={name} onChange={(e)=>setName(e.target.value)} maxLength={100} required/></label>
       <div className="nc-form-pair">
         <label>Quantidade<input value={quantity} onChange={(e)=>setQuantity(e.target.value)} maxLength={50}/></label>
-        <label>Categoria<select aria-label="Categoria" value={category} onChange={(e)=>setCategory(e.target.value as Category)}>{shoppingCategories.map((item)=><option key={item}>{item}</option>)}</select></label>
+        <CantinhoSelect<Category> label="Categoria" value={category} onValueChange={setCategory} options={shoppingCategories.map(value=>({value,label:value}))} disabled={busy} />
       </div>
       <button className="nc-primary" disabled={busy} type="submit"><Plus size={18}/> Adicionar item</button>
     </form>

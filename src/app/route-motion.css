@@ -1,0 +1,21 @@
+/* Incoming screen only: leave the navigation, app canvas and live messages in place.
+   No snapshots or delayed router calls; the next screen is interactive immediately. */
+@media (prefers-reduced-motion: no-preference) {
+  .nc-route-stage {
+    animation: nc-route-arrive 220ms cubic-bezier(.2,.72,.24,1);
+  }
+
+  .nc-auth-arrive {
+    animation: nc-auth-arrive 180ms ease-out;
+  }
+}
+
+@keyframes nc-route-arrive {
+  from { opacity: .86; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nc-auth-arrive {
+  from { opacity: .9; }
+  to { opacity: 1; }
+}

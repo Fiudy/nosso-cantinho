@@ -1,5 +1,7 @@
 'use client';
 
+import { CantinhoSelect } from '@/components/CantinhoSelect';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
@@ -15,7 +17,11 @@ type Entry = { day: string; slot: Slot; recipe: string };
 const storageKey = 'cantinho-weekly-plan-v1';
 const slots: Slot[] = ['Almoço', 'Jantar'];
 const codeFor = (slot:Slot) => slot === 'Almoço' ? 'almoco' as const : 'jantar' as const;
-const recipes = briefRecipes.map(({ title }) => ({ title, slug: recipeSlug(title) }));
+const recipes = briefRecipes.map(({title,mealCategory,tag})=>({title,slug:recipeSlug(title),group:mealCategory??tag}));
+const recipeOptions=[{value:'',label:'Escolher…',disabled:true},
+  ...[...recipes].sort((a,b)=>a.group.localeCompare(b.group,'pt-BR')||a.title.localeCompare(b.title,'pt-BR'))
+    .map(item=>({value:item.slug,label:item.title,group:item.group})),
+];
 
 function readEntries(): Entry[] {
   try {
@@ -131,8 +137,8 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
         setRecipe('');
       }}>
         <div className="nc-form-pair">
-          <label>Refeição<select aria-label="Refeição" value={slot} onChange={(event) => setSlot(event.target.value as Slot)}>{slots.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label>Receita<select aria-label="Receita" required value={recipe} onChange={(event) => setRecipe(event.target.value)}><option value="">Escolher…</option>{recipes.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}</select></label>
+          <CantinhoSelect<Slot> label="Refeição" value={slot} onValueChange={setSlot} options={slots.map(value=>({value,label:value}))} disabled={saving} />
+          <CantinhoSelect label="Receita" required value={recipe} onValueChange={setRecipe} options={recipeOptions} disabled={saving} />
         </div>
         <button type="submit" className="nc-primary" disabled={saving}><Plus size={19} /> Planejar refeição</button>
       </form>

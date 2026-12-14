@@ -49,7 +49,7 @@ export async function authenticateAccount(email: string, password: string, name?
   return {kind:'signed-in',name:typeof display === 'string' ? display : ''};
 }
 
-export function watchAccount(change: (id: string | null) => void) {
+export function watchAccount(change: (id: string | null) => void, checking?: (id: string) => void) {
   if (useFirebaseBackend) {
     const services = getFirebaseServices();
     if (services) {
@@ -57,6 +57,7 @@ export function watchAccount(change: (id: string | null) => void) {
       const unsubscribe = onIdTokenChanged(services.auth, async (user) => {
         const current = ++generation;
         if (!user) { change(null); return; }
+        checking?.(user.uid);
         const access = await getDocFromServer(doc(services.db, 'access', user.uid)).catch(() => null);
         if (generation === current) change(access?.exists() ? user.uid : null);
       }, () => { generation++; change(null); });
