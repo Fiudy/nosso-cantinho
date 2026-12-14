@@ -3,17 +3,32 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Droplet, Target } from 'lucide-react';
-import { dateLabel, formatLitres, localDay, moveDay, startOfDay, weekLabel } from '@/lib/calendar';
+import { formatLitres, hydrationDateLabel as dateLabel, hydrationDay as localDay, moveHydrationDay as moveDay, hydrationWeekLabel as weekLabel, hydrationTimeLabel } from '@/lib/calendar';
 import { useHydration } from '@/hooks/useHydration';
-import { readWaterLogs } from '@/lib/backend/personal';
+import { editWaterLog, readWaterLogs } from '@/lib/backend/personal';
 import type { WaterLog } from '@/lib/backend/personal';
 
 type Hydration = ReturnType<typeof useHydration>;
 
 export function History({ hydration }: { hydration: Hydration }) {
-  const [today] = useState(() => startOfDay(new Date()));
+  const today = hydration.day;
   const [data, setData] = useState<{user: string; rows: WaterLog[]; error?: boolean}>();
   const [retry, setRetry] = useState(0);
+  const [pending, setPending] = useState<{uid:string; id:string; mode:'edit'|'delete'}>();
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{uid:string; text:string}>();
+  const save = async (uid:string, id:string, amount:number|null) => {
+    setSaving(true);
+    try {
+      await editWaterLog(uid,id,amount);
+      setPending(undefined);
+      setRetry(value => value + 1);
+      setNotice({uid,text:amount === null ? 'Registro removido.' : 'Volume corrigido.'});
+    } catch {
+      setNotice({uid,text:'Não foi possível atualizar este registro. Tente de novo.'});
+    } finally { setSaving(false); }
+  };
 
   useEffect(() => {
     if (!hydration.userId) return;
@@ -46,8 +61,17 @@ export function History({ hydration }: { hydration: Hydration }) {
     <section className="nc-extra-card"><h2>Registros recentes</h2>
       {data.rows.length ? <div className="nc-extra-rows">{data.rows.slice(0,12).map((row) => {
         const date = new Date(row.consumed_at);
-        return <div className="nc-extra-row" key={row.id}><span>{dateLabel.format(date)} · {date.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}</span><strong>{row.amount_ml.toLocaleString('pt-BR')} mL</strong></div>;
+        return <div key={row.id}><div className="nc-extra-row"><span>{dateLabel.format(date)} · {hydrationTimeLabel.format(date)}</span><strong>{row.amount_ml.toLocaleString('pt-BR')} mL</strong></div>
+          {pending?.id === row.id && pending.uid === data.user ? <form className="nc-extra-form" onSubmit={event => {
+            event.preventDefault();
+            if (!saving) void save(data.user,row.id,pending.mode === 'delete' ? null : Number(draft));
+          }}>
+            {pending.mode === 'edit' ? <label>Volume em mL<input type="number" required step={1} min={30} max={2000} value={draft} onChange={event => setDraft(event.target.value)} /></label> : <p>Remover este registro do histórico?</p>}
+            <button className="nc-primary" disabled={saving}>{pending.mode === 'edit' ? 'Salvar correção' : 'Confirmar remoção'}</button>
+            <button type="button" disabled={saving} onClick={() => setPending(undefined)}>Cancelar</button>
+          </form> : <div className="nc-extra-row"><button type="button" disabled={saving} onClick={() => {setDraft(String(row.amount_ml));setPending({uid:data.user,id:row.id,mode:'edit'});}}>Corrigir volume</button><button type="button" disabled={saving} onClick={() => setPending({uid:data.user,id:row.id,mode:'delete'})}>Remover</button></div>}</div>;
       })}</div> : <p>Nenhum copo registrado nesse período.</p>}
+      <div role="status">{notice?.uid === data.user ? notice.text : null}</div>
       <Link className="nc-primary" href="/agua">Registrar um copo</Link>
     </section>
   </>;

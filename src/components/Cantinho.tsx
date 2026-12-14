@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,6 +9,7 @@ import { activeTab, isExtraPage, recipeSlug, tabs } from '@/lib/screens';
 import type { Tab } from '@/lib/screens';
 import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Heart, Home, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
 import { closeAccountSession } from '@/lib/backend/auth';
+import { useFavorites } from '@/hooks/useFavorites';
 import { useHydration } from '@/hooks/useHydration';
 import { ExtraScreen, RecipeShortcuts } from '@/components/extra/ExtraScreen';
 import { PushManager } from '@/components/PushManager';
@@ -19,7 +20,8 @@ import { FoodPreferences } from '@/components/FoodPreferences';
 import { briefRecipes } from '@/lib/brief-recipes';
 
 const recipes = briefRecipes;
-type Recipe = { title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string };
+const recipeKey = (recipe: Recipe) => recipe.id ? 'meal-' + recipe.id : recipeSlug(recipe.title);
+type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string };
 const volume = (ml: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(ml / 1000);
 const art = (name: string) => '/assets/brief/' + name + '.webp';
 const navigation: { id: Tab; label: string; icon?: BrandIconName }[] = [
@@ -45,23 +47,49 @@ export function Cantinho({ pathname }: { pathname: string }) {
   const favoritesOnly = pathname === '/favoritos';
   const hydration = useHydration();
   const water = hydration.totalMl;
+  const realWater = Boolean(hydration.userId && !hydration.loading && !hydration.readError);
+  const waterPercent = Math.round(water / hydration.goalMl * 100);
+  const waterLabel = hydration.loading ? 'Carregando…' : !hydration.userId ? 'Entre para registrar' : hydration.readError ? 'Registros indisponíveis' : water ? volume(water) + ' L' : 'Nenhum registro hoje';
   const [apiRecipes, setApiRecipes] = useState<Recipe[]>([]);
   const currentLocal = recipes.find((item) => recipeSlug(item.title) === detailSlug);
   const [external, setExternal] = useState<Recipe | null>(null);
   const selected: Recipe | null = currentLocal ?? (externalId && external?.id === externalId ? external : null);
   const [detailTab, setDetailTab] = useState<'Resumo' | 'Ingredientes' | 'Preparo'>('Resumo');
   const [portions, setPortions] = useState(2);
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const favorites = useFavorites(hydration.userId, tab === 'recipes');
+  const [remoteSaved, setRemoteSaved] = useState<{uid:string; recipes:Recipe[]}>();
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [waterNotice, setWaterNotice] = useState('');
+  const adding = useRef(false);
+  const [addingWater, setAddingWater] = useState(false);
   const [waterReaction, setWaterReaction] = useState<'drinking' | 'celebrating' | null>(null);
-  useEffect(() => { try { const list: unknown = JSON.parse(localStorage.getItem('nc-favorites-v1') ?? '[]'); if (Array.isArray(list)) setFavorites(list.filter((x): x is string => typeof x === 'string')); } catch {} }, []);
-  const toggleSaved = (title: string) => {
-    const next = favorites.includes(title) ? favorites.filter((item) => item !== title) : [...favorites, title];
-    setFavorites(next);
-    try { localStorage.setItem('nc-favorites-v1', JSON.stringify(next)); } catch {}
+  const savedExternalKey = favorites.ids.filter(id => /^meal-\d+$/.test(id)).join(',');
+  useEffect(() => {
+    if (!favoritesOnly || !useFirebaseBackend || !hydration.userId || !savedExternalKey) { setRemoteSaved(undefined); return; }
+    const uid = hydration.userId;
+    const controller = new AbortController();
+    setRemoteSaved(undefined);
+    const ids = savedExternalKey.split(',');
+    void Promise.all(ids.map(async (key): Promise<Recipe> => {
+      const id = key.slice(5);
+      try {
+        const response = await fetch('/api/recipes/' + id,{signal:controller.signal});
+        if (!response.ok) throw new Error();
+        const recipe = await response.json() as {title:string; image:string|null; category:string|null};
+        return {id,title:recipe.title,image:recipe.image ?? '',tag:recipe.category ?? 'Receita',time:'Consulte o preparo',kcal:0,description:''};
+      } catch {
+        return {id,title:'Receita temporariamente indisponível',image:'',tag:'TheMealDB',time:'',kcal:0,description:'',unavailable:true};
+      }
+    })).then(recipes => { if (!controller.signal.aborted) setRemoteSaved({uid,recipes}); });
+    return () => controller.abort();
+  }, [favoritesOnly, hydration.userId, savedExternalKey]);
+  const toggleSaved = (recipe:Recipe) => {
+    if (useFirebaseBackend && !hydration.userId) router.push('/login');
+    else void favorites.toggle(recipeKey(recipe),recipe.title);
   };
+  const isSaved = favorites.has;
+  const savedSearchLoading = favoritesOnly && useFirebaseBackend && Boolean(savedExternalKey) && remoteSaved?.uid !== hydration.userId;
   const go = (page: Tab) => router.push(tabs[page]);
   const login = () => router.push('/login');
   const viewRecipe = (recipe: Recipe) => router.push('/receitas/' + (recipe.id ? 'meal-' + recipe.id : recipeSlug(recipe.title)));
@@ -70,11 +98,16 @@ export function Cantinho({ pathname }: { pathname: string }) {
     setPortions(2);
   }, [detailSlug]);
   const addWater = async (amount: number) => {
+    if (adding.current) return;
+    adding.current = true;
+    setAddingWater(true);
     setWaterNotice('');
-    if (await hydration.addWater(amount)) {
-      setWaterNotice(`+${amount.toLocaleString('pt-BR')} mL registrados`);
-      setWaterReaction(water < hydration.goalMl && water + amount >= hydration.goalMl ? 'celebrating' : 'drinking');
-    }
+    try {
+      if (await hydration.addWater(amount)) {
+        setWaterNotice(`+${amount.toLocaleString('pt-BR')} mL registrados`);
+        setWaterReaction(water < hydration.goalMl && water + amount >= hydration.goalMl ? 'celebrating' : 'drinking');
+      }
+    } finally { adding.current = false; setAddingWater(false); }
   };
   const [recipeSearchLoading, setRecipeSearchLoading] = useState(false);
   const [recipeSearchError, setRecipeSearchError] = useState('');
@@ -94,7 +127,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
     } finally { setSigningOut(false); }
   };
   useEffect(() => {
-    if (pathname !== '/receitas' && pathname !== '/favoritos' || query.trim().length < 2) { setApiRecipes([]); setRecipeSearchError(''); return; }
+    if (pathname !== '/receitas' && (pathname !== '/favoritos' || useFirebaseBackend) || query.trim().length < 2) { setApiRecipes([]); setRecipeSearchError(''); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setRecipeSearchLoading(true); setRecipeSearchError('');
@@ -130,16 +163,19 @@ export function Cantinho({ pathname }: { pathname: string }) {
   const visibleRecipes = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const local = recipes.filter((recipe) => [recipe.title, ...recipe.ingredients].some((value) => value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term)));
-    return [...local, ...apiRecipes.filter((item) => !local.some((recipe) => recipe.title === item.title))].filter((recipe) =>
-      (!favoritesOnly || favorites.includes(recipe.title)) &&
+    const externalRecipes = favoritesOnly && useFirebaseBackend
+      ? (remoteSaved?.uid === hydration.userId ? remoteSaved?.recipes ?? [] : []).filter(recipe => !term || recipe.title.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term))
+      : apiRecipes.filter(item => !local.some(recipe => recipe.title === item.title));
+    return [...local, ...externalRecipes].filter((recipe) =>
+      (!favoritesOnly || isSaved(recipeKey(recipe),recipe.title)) &&
       (filter === 'Todas' || (filter === 'Rápidas' && Number.parseInt(recipe.time) <= 25) || (filter === 'Leves' && ['Vegetariana', 'Equilibrada'].includes(recipe.tag)) || (filter === 'Proteicas' && ['Proteica', 'Equilibrada'].includes(recipe.tag))));
-  }, [apiRecipes, favorites, favoritesOnly, filter, query]);
+  }, [apiRecipes, isSaved, favoritesOnly, filter, query, remoteSaved, hydration.userId]);
   const hydrationCards = () => <div className="brief-pair">
-    <button className="brief-water-card" onClick={() => go('water')}>
-      <Avatar person="guilherme" size={35} /><span><b>Você</b><strong>{hydration.loading ? '…' : volume(water)} L <small>/ {volume(hydration.goalMl)} L</small></strong></span>
-      <div className="brief-meter"><i style={{ width: Math.min(100, water / hydration.goalMl * 100) + '%' }} /></div><small className="brief-percent">{Math.round(water / hydration.goalMl * 100)}%</small>
+    <button className="brief-water-card" onClick={() => (hydration.userId ? go('water') : login())}>
+      <BrandIcon name="water" size={35} /><span><b>Você</b><strong>{waterLabel}{realWater && water > 0 ? <small> / {volume(hydration.goalMl)} L</small> : null}</strong></span>
+      {realWater && <><div className="brief-meter"><i style={{ width: Math.min(100, waterPercent) + '%' }} /></div><small className="brief-percent">{waterPercent}%</small></>}
     </button>
-    <div className="brief-water-card"><Avatar person="ana" size={35} /><span><b>Seu par</b><strong className="brief-private">Privado</strong></span><small className="brief-private-caption">Meta individual</small></div>
+    <div className="brief-water-card"><Avatar person="couple" size={35} /><span><b>Seu par</b><strong className="brief-private">Privado</strong></span><small className="brief-private-caption">Meta individual</small></div>
   </div>;
   const titlebar = (title: string, icon: BrandIconName, trailing?: React.ReactNode) => <header className="brief-top nc-top"><Link aria-label="Voltar ao início" href="/"><Art name="app-icon" width={34} height={34} /></Link><h1><BrandIcon name={icon} size={27} />{title}</h1><div className="brief-top-action">{trailing}</div></header>;
   return <main className="app-shell brief-shell nc-shell" id="conteudo">
@@ -150,19 +186,19 @@ export function Cantinho({ pathname }: { pathname: string }) {
         <header className="nc-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
         <div className="brief-body">
           <section><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
-          <section><button className="brief-section-title rose" onClick={() => go('recipes')}><Heart /><h2>Receita de hoje pra vocês</h2><ChevronRight /></button>
+          <section><button className="brief-section-title rose" onClick={() => go('recipes')}><Heart /><h2>Sugestão do nosso catálogo</h2><ChevronRight /></button>
             <button className="brief-feature" onClick={() => viewRecipe(recipes[0])}><Image src={recipes[0].image} alt="" width={172} height={138} priority /><span><b>{recipes[0].title}</b><small><Clock3 size={14} /> {recipes[0].time}</small><small className="brief-good"><Leaf size={14} /> Equilibrada</small></span><ChevronRight size={19} /></button>
           </section>
-          <section><Link className="brief-section-title" href="/casal/progresso"><ChartNoAxesColumnIncreasing /><h2>Nosso progresso</h2><ChevronRight /></Link>
-            <button className="brief-summary" onClick={() => go('water')}><span className="brief-leaf"><Leaf size={23} /></span><span><b>Sua meta de água</b><span className="brief-meter"><i style={{ width: Math.min(100, water / hydration.goalMl * 100) + '%' }} /></span></span><strong>{Math.round(water / hydration.goalMl * 100)}%</strong></button>
+          <section><Link className="brief-section-title" href="/agua/historico"><ChartNoAxesColumnIncreasing /><h2>Seu progresso de água</h2><ChevronRight /></Link>
+            <button className="brief-summary" onClick={() => go('water')}><span className="brief-leaf"><Leaf size={23} /></span><span><b>Sua meta de água</b>{realWater && <span className="brief-meter"><i style={{ width: Math.min(100, waterPercent) + '%' }} /></span>}</span><strong>{realWater ? waterPercent + '%' : waterLabel}</strong></button>
           </section>
           <RecipeShortcuts />
-          <Link href="/notificacoes" className="nc-home-note"><span><b>Hora de se cuidar</b><small>Uma pausa também faz bem. Configure seus lembretes.</small></span><Art name="couple-water" width={96} height={72} /></Link>
+          <Link href="/notificacoes" className="nc-home-note"><span><b>Hora de se cuidar</b><small>{useFirebaseBackend ? 'Veja a disponibilidade dos lembretes.' : 'Uma pausa também faz bem. Configure seus lembretes.'}</small></span><Art name="couple-water" width={96} height={72} /></Link>
         </div>
       </>}
       {!extraPage && tab === 'recipes' && (detailSlug && !selected ? <>{titlebar('Receitas', 'recipes')}<div className="brief-body"><p className="brief-hint" role="status">{detailError || 'Carregando receita…'}</p><Link href="/receitas">Voltar às receitas</Link></div></> : selected ? <>
-        <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={favorites.includes(selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} onClick={() => toggleSaved(selected.title)}><Heart size={22} fill={favorites.includes(selected.title) ? 'currentColor' : 'none'} /></button></header>
-        <div className="brief-body brief-detail">
+        <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={isSaved(recipeKey(selected),selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Heart size={22} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} /></button></header>
+        <div className="brief-body brief-detail">{favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {selected.image && <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
           <h1>{selected.title}</h1><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {selected.tag}</p>
@@ -172,7 +208,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           {detailTab === 'Resumo' && <div className="brief-detail-copy"><p>{selected.description}</p><h3>Informação nutricional</h3><p>Valores por porção ainda não calculados.</p>{selected.id && <p>Receita fornecida por TheMealDB.</p>}</div>}
           {detailTab === 'Ingredientes' && <div className="brief-detail-copy">{selected.ingredients ? <><p>Lista base para 2 porções.{portions !== 2 && ` Para ${portions}, multiplique as medidas por ${volume(portions * 500)}.`}</p><ul>{selected.ingredients.map((item) => <li key={item}>{item}</li>)}</ul></> : <p>Ingredientes não disponíveis nesta sugestão.</p>}</div>}
           {detailTab === 'Preparo' && <div className="brief-detail-copy brief-recipe-prep"><Art name="cooking" width={125} height={105} />{selected.steps ? <ol>{selected.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p>Modo de preparo não disponível nesta sugestão.</p>}</div>}
-          <div className="brief-detail-cta"><button onClick={() => toggleSaved(selected.title)}><Bookmark size={18} fill={favorites.includes(selected.title) ? 'currentColor' : 'none'} />{favorites.includes(selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
+          <div className="brief-detail-cta"><button disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Bookmark size={18} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} />{isSaved(recipeKey(selected),selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
         </div>
       </> : <>
         {titlebar(favoritesOnly ? 'Favoritos' : 'Receitas', favoritesOnly ? 'heart' : 'recipes', <Link href={favoritesOnly ? '/receitas' : '/favoritos'} className="brief-icon" aria-label={favoritesOnly ? 'Todas as receitas' : 'Mostrar favoritos'}><BrandIcon name={favoritesOnly ? 'recipes' : 'heart'} /></Link>)}
@@ -183,12 +219,15 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <h2 className="brief-list-title">{favoritesOnly ? 'Receitas favoritas' : 'Destaques para vocês'} <Heart size={17} fill="currentColor" /></h2>
           {recipeSearchLoading && <p role="status" className="brief-hint">Buscando mais ideias…</p>}
           {recipeSearchError && <p className="brief-hint" role="status">{recipeSearchError}</p>}
-          {!visibleRecipes.length && !recipeSearchLoading && <p className="brief-hint">{favoritesOnly ? 'Nenhuma receita salva para esses filtros.' : 'Não encontramos receitas com esses filtros.'}</p>}
-          <div className="brief-list">{visibleRecipes.map((recipe) => <article key={recipe.title}>
+          {favoritesOnly && useFirebaseBackend && !hydration.userId && !hydration.loading && <Link className="nc-primary" href="/login">Entrar para ver meus favoritos</Link>}
+          {favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
+          {(favorites.loading || savedSearchLoading) && <p role="status">Carregando receitas salvas…</p>}
+          {!visibleRecipes.length && !recipeSearchLoading && !favorites.error && !favorites.loading && !savedSearchLoading && (!favoritesOnly || !useFirebaseBackend || hydration.userId) && <p className="brief-hint">{favoritesOnly ? 'Nenhuma receita salva para esses filtros.' : 'Não encontramos receitas com esses filtros.'}</p>}
+          <div className="brief-list">{visibleRecipes.map((recipe) => <article key={recipeKey(recipe)}>
             <button className="brief-recipe-link" onClick={() => viewRecipe(recipe)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={recipe.image} alt="" /><span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipe.tag}</small></span>
-            </button><button className="brief-icon" onClick={() => toggleSaved(recipe.title)} aria-label={`${favorites.includes(recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={favorites.includes(recipe.title) ? 'currentColor' : 'none'} /></button>
+              <img src={recipe.image || art('icon-recipes')} alt="" /><span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipe.tag}</small></span>
+            </button><button className="brief-icon" disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(recipe)} aria-label={`${isSaved(recipeKey(recipe),recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={isSaved(recipeKey(recipe),recipe.title) ? 'currentColor' : 'none'} /></button>
           </article>)}</div>
         </div>
       </>)}
@@ -196,9 +235,10 @@ export function Cantinho({ pathname }: { pathname: string }) {
         {titlebar('Água', 'water')}
         <div className="brief-body"><h2 className="brief-list-title centered">Hidratação do casal hoje <Heart size={17} fill="currentColor" /></h2>
           {hydrationCards()}
-          <section className="brief-add-water"><Art key={waterReaction ?? "bottle"} name={waterReaction ?? "bottle"} width={150} height={183} className={waterReaction ? "brief-reaction" : undefined} /><div><h2>Adicionar água</h2>{[250, 500, 1000].map((amount) => <button key={amount} onClick={() => void addWater(amount)}><Plus size={16} />{amount === 1000 ? '1 L' : `${amount} mL`}</button>)}</div></section>
-          {(waterNotice || hydration.error) && <p className="brief-hint" role="status">{hydration.error ?? waterNotice}</p>}
-          <Link className="brief-setting" href="/agua/meta"><Target /><b>Meta diária</b><small>{volume(hydration.goalMl)} L</small><ChevronRight /></Link>
+          <section className="brief-add-water"><Art key={waterReaction ?? "bottle"} name={waterReaction ?? "bottle"} width={150} height={183} className={waterReaction ? "brief-reaction" : undefined} /><div><h2>Adicionar água</h2>{[250, 500, 1000].map((amount) => <button key={amount} disabled={addingWater || hydration.loading || !hydration.userId} onClick={() => void addWater(amount)}><Plus size={16} />{amount === 1000 ? '1 L' : `${amount} mL`}</button>)}</div></section>
+          {(waterNotice || hydration.error || hydration.readError) && <p className="brief-hint" role="status">{hydration.error ?? hydration.readError ?? waterNotice}</p>}
+          {hydration.readError && hydration.userId && <button className="nc-primary" onClick={() => void hydration.refresh()}>Tentar carregar de novo</button>}
+          <Link className="brief-setting" href="/agua/meta"><Target /><b>Meta diária</b><small>{realWater ? volume(hydration.goalMl) + ' L' : 'Configurar'}</small><ChevronRight /></Link>
           <Link className="brief-setting" href="/agua/historico"><Droplet /><span><b>Histórico de água</b><small>Registros dos últimos sete dias</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Lembrete de hidratação</b><small>Ajustar notificações</small></span><ChevronRight /></Link>
         </div>
@@ -220,7 +260,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <div className="nc-sub-hero"><Art name="couple" width={143} height={111} /><div><h2>O cantinho de vocês</h2><p>Contas individuais. Um espaço para cuidar da rotina a dois.</p></div></div>
           <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Notificações</b><small>Gerencie lembretes neste aparelho</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/preferencias"><BrandIcon name="habits" /><span><b>Preferências alimentares</b><small>Estilo, restrições e ingredientes</small></span><ChevronRight /></Link>
-          <Link className="brief-setting" href="/favoritos"><BrandIcon name="heart" /><span><b>Receitas favoritas</b><small>Salvas neste navegador</small></span><ChevronRight /></Link>
+          <Link className="brief-setting" href="/favoritos"><BrandIcon name="heart" /><span><b>Receitas favoritas</b><small>{useFirebaseBackend ? 'Salvas na sua conta' : 'Salvas neste navegador'}</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/casal"><BrandIcon name="heart" /><span><b>Nosso espaço</b><small>Convite e progresso do casal</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/privacidade"><BrandIcon name="profile" /><span><b>Privacidade</b><small>O que é individual e compartilhado</small></span><ChevronRight /></Link>
           {hydration.userId ? <><button className="brief-setting" disabled={signingOut} onClick={() => void signOut()}><LogOut size={22} /><b>{signingOut ? 'Saindo…' : 'Sair da conta'}</b><ChevronRight /></button></> : <div className="nc-profile-access"><p>Entre para guardar seus registros de água e conectar as duas contas.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></div>}
