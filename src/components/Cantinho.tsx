@@ -17,11 +17,11 @@ import { SharedShoppingList } from '@/components/SharedShoppingList';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { FirebaseShopping } from '@/components/extra/FirebaseSpace';
 import { FoodPreferences } from '@/components/FoodPreferences';
-import { briefRecipes } from '@/lib/brief-recipes';
+import { briefRecipes, ingredientForPortions, type RecipeIngredient } from '@/lib/brief-recipes';
 
 const recipes = briefRecipes;
 const recipeKey = (recipe: Recipe) => recipe.id ? 'meal-' + recipe.id : recipeSlug(recipe.title);
-type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string };
+type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; image: string; description: string; ingredients?: RecipeIngredient[]; steps?: string[]; id?: string; sourceUrl?: string };
 const volume = (ml: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(ml / 1000);
 const art = (name: string) => '/assets/brief/' + name + '.webp';
 const navigation: { id: Tab; label: string; icon?: BrandIconName }[] = [
@@ -77,9 +77,9 @@ export function Cantinho({ pathname }: { pathname: string }) {
         const response = await fetch('/api/recipes/' + id,{signal:controller.signal});
         if (!response.ok) throw new Error();
         const recipe = await response.json() as {title:string; image:string|null; category:string|null};
-        return {id,title:recipe.title,image:recipe.image ?? '',tag:recipe.category ?? 'Receita',time:'Consulte o preparo',kcal:0,description:''};
+        return {id,title:recipe.title,image:recipe.image ?? '',tag:recipe.category ?? 'Receita',time:'Consulte o preparo',description:''};
       } catch {
-        return {id,title:'Receita temporariamente indisponível',image:'',tag:'TheMealDB',time:'',kcal:0,description:'',unavailable:true};
+        return {id,title:'Receita temporariamente indisponível',image:'',tag:'TheMealDB',time:'',description:'',unavailable:true};
       }
     })).then(recipes => { if (!controller.signal.aborted) setRemoteSaved({uid,recipes}); });
     return () => controller.abort();
@@ -135,7 +135,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
         const response = await fetch(`/api/recipes?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
         const payload = await response.json() as { meals?: Array<{ id?: string; title: string; image: string | null; category: string | null }>; error?: string };
         if (!response.ok) throw new Error(payload.error ?? 'Não foi possível buscar receitas.');
-        setApiRecipes((payload.meals ?? []).filter((meal) => Boolean(meal.image)).map((meal) => ({ id: meal.id, title: meal.title, time: 'Consulte o preparo', tag: meal.category ?? 'Receita', kcal: 0, image: meal.image ?? '', description: 'Receita encontrada no TheMealDB.' })));
+        setApiRecipes((payload.meals ?? []).filter((meal) => Boolean(meal.image)).map((meal) => ({ id: meal.id, title: meal.title, time: 'Consulte o preparo', tag: meal.category ?? 'Receita', image: meal.image ?? '', description: 'Receita encontrada no TheMealDB.' })));
       } catch (error) { if (!controller.signal.aborted) setRecipeSearchError(error instanceof Error ? error.message : 'Erro ao buscar receitas.'); }
       finally { if (!controller.signal.aborted) setRecipeSearchLoading(false); }
     }, 350);
@@ -151,7 +151,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
         if (!response.ok) throw new Error('Não foi possível carregar esta receita agora.');
         const recipe = await response.json() as { title: string; image: string | null; category: string | null; instructions: string | null; ingredients: { ingredient: string; measure: string | null }[]; sourceUrl?: string };
         setExternal({
-          id: externalId, title: recipe.title, image: recipe.image ?? '', tag: recipe.category ?? 'Receita', time: 'Consulte o preparo', kcal: 0, description: 'Receita encontrada no TheMealDB.',
+          id: externalId, title: recipe.title, image: recipe.image ?? '', tag: recipe.category ?? 'Receita', time: 'Consulte o preparo', description: 'Receita encontrada no TheMealDB.',
           ingredients: recipe.ingredients.map(({ ingredient, measure }) => [measure, ingredient].filter(Boolean).join(' ')),
           steps: recipe.instructions?.split(/\r?\n/).map((text) => text.trim()).filter(Boolean),
           sourceUrl: recipe.sourceUrl,
@@ -162,7 +162,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
   }, [externalId]);
   const visibleRecipes = useMemo(() => {
     const term = query.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const local = recipes.filter((recipe) => [recipe.title, ...recipe.ingredients].some((value) => value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term)));
+    const local = recipes.filter((recipe) => [recipe.title, ...recipe.ingredients.map(item => ingredientForPortions(item, recipe.servings, recipe.servings))].some((value) => value.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term)));
     const externalRecipes = favoritesOnly && useFirebaseBackend
       ? (remoteSaved?.uid === hydration.userId ? remoteSaved?.recipes ?? [] : []).filter(recipe => !term || recipe.title.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term))
       : apiRecipes.filter(item => !local.some(recipe => recipe.title === item.title));
@@ -203,10 +203,10 @@ export function Cantinho({ pathname }: { pathname: string }) {
           {selected.image && <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
           <h1>{selected.title}</h1><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {selected.tag}</p>
           <div className="brief-pills" aria-label="Seções da receita">{(['Resumo', 'Ingredientes', 'Preparo'] as const).map((section) => <button key={section} aria-pressed={detailTab === section} onClick={() => setDetailTab(section)}>{section}</button>)}</div>
-          <div className="brief-portion"><span><UserRound size={19} /> <b>Porções</b></span><button aria-label="Diminuir porções" disabled={portions <= 1} onClick={() => setPortions(portions - 1)}><Minus size={17} /></button><output>{portions}</output><button aria-label="Aumentar porções" disabled={portions >= 8} onClick={() => setPortions(portions + 1)}><Plus size={17} /></button></div>
+          {currentLocal && <div className="brief-portion"><span><UserRound size={19} /> <b>Porções</b></span><button aria-label="Diminuir porções" disabled={portions <= 1} onClick={() => setPortions(portions - 1)}><Minus size={17} /></button><output>{portions}</output><button aria-label="Aumentar porções" disabled={portions >= 8} onClick={() => setPortions(portions + 1)}><Plus size={17} /></button></div>}
           {(detailLoading || detailError) && <p className="brief-hint" role="status">{detailLoading ? 'Carregando receita…' : detailError}</p>}
-          {detailTab === 'Resumo' && <div className="brief-detail-copy"><p>{selected.description}</p><h3>Informação nutricional</h3><p>Valores por porção ainda não calculados.</p>{selected.id && <p>Receita fornecida por TheMealDB.</p>}</div>}
-          {detailTab === 'Ingredientes' && <div className="brief-detail-copy">{selected.ingredients ? <><p>Lista base para 2 porções.{portions !== 2 && ` Para ${portions}, multiplique as medidas por ${volume(portions * 500)}.`}</p><ul>{selected.ingredients.map((item) => <li key={item}>{item}</li>)}</ul></> : <p>Ingredientes não disponíveis nesta sugestão.</p>}</div>}
+          {detailTab === 'Resumo' && <div className="brief-detail-copy"><p>{selected.description}</p>{selected.id && <p>Receita fornecida por TheMealDB. As instruções podem estar em outro idioma.</p>}</div>}
+          {detailTab === 'Ingredientes' && <div className="brief-detail-copy">{currentLocal ? <><p aria-live="polite">Medidas para {portions} {portions === 1 ? 'porção' : 'porções'}.</p><ul>{currentLocal.ingredients.map((item, index) => <li key={index}>{ingredientForPortions(item, currentLocal.servings, portions)}</li>)}</ul></> : selected.ingredients?.length ? <><p>Medidas originais da fonte. O rendimento não foi informado.</p><ul>{selected.ingredients.map((item, index) => <li key={index}>{ingredientForPortions(item, 1, 1)}</li>)}</ul></> : <p>Ingredientes não disponíveis nesta receita.</p>}</div>}
           {detailTab === 'Preparo' && <div className="brief-detail-copy brief-recipe-prep"><Art name="cooking" width={125} height={105} />{selected.steps ? <ol>{selected.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p>Modo de preparo não disponível nesta sugestão.</p>}</div>}
           <div className="brief-detail-cta"><button disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Bookmark size={18} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} />{isSaved(recipeKey(selected),selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
         </div>
