@@ -79,3 +79,20 @@ export async function saveMeal(spaceId:string,meal:Meal) {
 export async function deleteMeal(spaceId:string,day:string,slot:Meal['slot']) {
   await deleteDoc(doc(db(),'spaces',spaceId,'meals',day+'_'+slot));
 }
+
+
+function sharedWaterRef(spaceId: string, uid: string, start: Date) {
+  return doc(db(), 'spaces', spaceId, 'hydrationDays', String(start.getTime()), 'totals', uid);
+}
+export function watchSharedWater(
+  spaceId: string, uid: string, start: Date, receive: (total: number | null) => void, fail: () => void,
+) {
+  return onSnapshot(sharedWaterRef(spaceId, uid, start), {includeMetadataChanges: true}, snapshot => {
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    const amount = snapshot.data()?.totalMl;
+    receive(Number.isInteger(amount) && amount >= 0 ? amount : null);
+  }, fail);
+}
+export async function shareDailyWater(spaceId: string, uid: string, start: Date, totalMl: number) {
+  await setDoc(sharedWaterRef(spaceId, uid, start), {dayStart: Timestamp.fromDate(start), totalMl});
+}

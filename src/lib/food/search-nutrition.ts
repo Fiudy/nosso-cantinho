@@ -100,13 +100,16 @@ async function sourceResult(source: Omit<Source, 'status'>, key: string | undefi
 }
 
 export async function searchNutrition(request: Request) {
-  const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
+  const params = new URL(request.url).searchParams;
+  const query = params.get('q')?.trim() ?? '';
+  const source = params.get('source') ?? 'all';
+  if (source !== 'all' && source !== 'taco') return Response.json({ error: 'Fonte inválida.' }, { status: 400 });
   if (query.length < 2 || query.length > 80) {
     return Response.json({ error: 'Digite de 2 a 80 caracteres para pesquisar.' }, { status: 400 });
   }
   const results = await Promise.all([
     sourceResult({ id: 'taco', label: tacoLabel }, process.env.TACO_RAPIDAPI_KEY, (key) => searchTaco(query, key)),
-    sourceResult({ id: 'usda', label: usdaLabel }, process.env.USDA_FDC_API_KEY, (key) => searchUsda(query, key)),
+    ...(source === 'all' ? [sourceResult({ id: 'usda', label: usdaLabel }, process.env.USDA_FDC_API_KEY, (key) => searchUsda(query, key))] : []),
   ]);
   const sources = results.map(({ source }) => source);
   if (sources.every(({ status }) => status === 'not-configured')) {

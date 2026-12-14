@@ -123,3 +123,39 @@ test('onboarding: medidas e meta são privadas, validadas juntas e compatíveis 
   await assertSucceeds(setDoc(doc(a,...path), { goalMl: 2500 }, { merge: true }));
   assert.equal((await getDoc(doc(a,...path))).data().weightGrams, 70000);
 });
+
+test('resumo de água fica disponível apenas ao par, sem histórico nem medidas', async () => {
+  const a = verified('par-a'), b = verified('par-b'), outsider = verified('agua-a');
+  const anonymous = env.unauthenticatedContext().firestore();
+  const spaceId = 'test-summary';
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db,'spaces',spaceId),{owner:'par-a',partner:'par-b'});
+  });
+  const day = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const start = Timestamp.fromDate(new Date(day+'T00:00:00-03:00'));
+  const path = ['spaces',spaceId,'hydrationDays',String(start.toMillis()),'totals','par-a'];
+  assert.equal((await assertSucceeds(getDoc(doc(b,...path)))).exists(),false);
+  await assertSucceeds(setDoc(doc(a,...path),{dayStart:start,totalMl:725}));
+  assert.equal((await assertSucceeds(getDoc(doc(b,...path)))).data().totalMl,725);
+  await assertFails(getDoc(doc(outsider,...path)));
+  await assertFails(getDoc(doc(anonymous,...path)));
+  await assertFails(getDocs(collection(b,...path.slice(0,-1))));
+  await assertFails(setDoc(doc(b,...path),{dayStart:start,totalMl:1}));
+  await assertFails(setDoc(doc(a,...path),{dayStart:start,totalMl:725,weightGrams:70000}));
+  await assertFails(setDoc(doc(a,...path),{dayStart:Timestamp.fromMillis(start.toMillis()-86400000),totalMl:725}));
+  await assertSucceeds(setDoc(doc(a,...path),{dayStart:start,totalMl:0}));
+  assert.equal((await assertSucceeds(getDoc(doc(b,...path)))).data().totalMl,0);
+  const oldPath = ['spaces',spaceId,'hydrationDays',String(start.toMillis()-86400000),'totals','par-a'];
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(),...oldPath),{dayStart:Timestamp.fromMillis(start.toMillis()-86400000),totalMl:500});
+  });
+  await assertFails(getDoc(doc(b,...oldPath)));
+  await assertFails(getDoc(doc(b,'users','par-a','settings','hydration')));
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db,'spaces',spaceId),{owner:'par-a',partner:null});
+  });
+  await assertFails(getDoc(doc(b,...path)));
+  await assertFails(getDoc(doc(a,...path)));
+});

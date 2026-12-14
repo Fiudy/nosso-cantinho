@@ -8,6 +8,7 @@ import { NutritionLookup } from './NutritionLookup';
 import { AccountPassword } from './AccountPassword';
 import { Goal, History } from './HydrationScreens';
 import { FirebaseCouple, FirebaseProgress } from './FirebaseSpace';
+import { coupleWaterEnabled } from '@/components/PartnerWaterCard';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { Couple, CoupleProgress, Devices, Privacy } from './HouseholdScreens';
 import { BrandIcon } from '@/components/BrandIcon';
@@ -44,7 +45,7 @@ export function ExtraScreen({path, hydration}: {path: ExtraPage; hydration:Retur
       {path === '/casal' && (useFirebaseBackend ? <FirebaseCouple /> : <Couple account={hydration} />)}
       {path === '/casal/progresso' && (useFirebaseBackend ? <FirebaseProgress /> : <CoupleProgress account={hydration} />)}
       {path === '/seguranca' && <AccountPassword uid={hydration.userId} />}
-      {path === '/privacidade' && <Privacy />}
+      {path === '/privacidade' && <Privacy shareDaily={coupleWaterEnabled} />}
       {path === '/dispositivos' && (useFirebaseBackend ? <section className="nc-extra-card"><h2>Lembretes em preparação</h2><p>O envio de notificações ainda não foi habilitado neste ambiente.</p></section> : <Devices account={hydration} />)}
     </div>
   </>;

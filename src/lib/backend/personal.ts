@@ -1,6 +1,6 @@
 'use client';
 
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, limit, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { getFirebaseServices, useFirebaseBackend } from './firebase';
 import { createClient } from '@/lib/supabase';
 import { validHydrationSetup, type HydrationSetup } from '@/lib/hydration-setup';
@@ -30,6 +30,21 @@ export async function readWaterLogs(uid:string, start:Date, end:Date): Promise<W
   const {data,error} = await supabase().from('water_logs').select('id,consumed_at,amount_ml').eq('user_id',uid).gte('consumed_at',start.toISOString()).lt('consumed_at',end.toISOString()).order('consumed_at',{ascending:false}).limit(500);
   if (error) throw error;
   return data ?? [];
+}
+export function watchDailyWaterTotal(uid: string, start: Date, end: Date, receive: (total: number) => void, fail: () => void) {
+  return onSnapshot(query(
+    collection(db(), 'users', uid, 'water'),
+    where('consumedAt', '>=', Timestamp.fromDate(start)),
+    where('consumedAt', '<', Timestamp.fromDate(end)),
+    orderBy('consumedAt', 'desc'),
+    limit(500),
+  ), {includeMetadataChanges: true}, snapshot => {
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    receive(snapshot.docs.reduce((sum, entry) => {
+      const amount = entry.data().amountMl;
+      return Number.isInteger(amount) && amount >= 30 && amount <= 2000 ? sum + amount : sum;
+    }, 0));
+  }, fail);
 }
 export async function readHydrationGoal(uid:string) {
   if (useFirebaseBackend) {

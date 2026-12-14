@@ -17,6 +17,22 @@ service cloud.firestore {
     }
     function boundedText(t, n) { return t is string && t.size() <= n; }
 
+    // The couple shares a day total only. No profile, goal, or log rows are copied.
+    function pairedHydration(id, uid) {
+      let data = get(space(id)).data;
+      return allowed() && data.partner != null
+        && (request.auth.uid == data.owner || request.auth.uid == data.partner)
+        && (uid == data.owner || uid == data.partner);
+    }
+    function currentBahiaDay() {
+      return (request.time - duration.value(3, 'h')).date() + duration.value(3, 'h');
+    }
+    function isValidSharedWater(data) {
+      return data.keys().hasOnly(['dayStart','totalMl'])
+        && data.dayStart == currentBahiaDay()
+        && data.totalMl is int && data.totalMl >= 0 && data.totalMl <= 1000000;
+    }
+
     match /access/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
     }
@@ -85,6 +101,13 @@ service cloud.firestore {
         && get(invitation(resource.data.inviteCode)).data.spaceId == id
         && get(invitation(resource.data.inviteCode)).data.expiresAt > request.time
         && !existsAfter(invitation(resource.data.inviteCode));
+
+      match /hydrationDays/{day}/totals/{uid} {
+        allow get: if pairedHydration(id, uid) && day == string(currentBahiaDay().toMillis());
+        allow create, update: if own(uid) && pairedHydration(id, uid)
+          && day == string(currentBahiaDay().toMillis())
+          && isValidSharedWater(request.resource.data);
+      }
 
       match /shopping/{idItem} {
         allow read: if member(id);
