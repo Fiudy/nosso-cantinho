@@ -8,7 +8,7 @@ import { BrandIcon } from '@/components/BrandIcon';
 import type { BrandIconName } from '@/components/BrandIcon';
 import { activeTab, isExtraPage, recipeSlug, tabs } from '@/lib/screens';
 import type { Tab } from '@/lib/screens';
-import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Heart, Home, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
+import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Heart, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
 import { closeAccountSession } from '@/lib/backend/auth';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useHydration } from '@/hooks/useHydration';
@@ -25,12 +25,12 @@ const recipeKey = (recipe: Recipe) => recipe.id ? 'meal-' + recipe.id : recipeSl
 type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string };
 const volume = (ml: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(ml / 1000);
 const art = (name: string) => '/assets/brief/' + name + '.webp';
-const navigation: { id: Tab; label: string; icon?: BrandIconName }[] = [
-  { id: 'home', label: 'Início' }, { id: 'recipes', label: 'Receitas', icon: 'recipes' }, { id: 'water', label: 'Água', icon: 'water' }, { id: 'shopping', label: 'Compras', icon: 'cart' }, { id: 'profile', label: 'Perfil', icon: 'profile' },
+const navigation: { id: Tab; label: string; icon: BrandIconName }[] = [
+  { id: 'home', label: 'Início', icon: 'home' }, { id: 'recipes', label: 'Receitas', icon: 'recipes' }, { id: 'water', label: 'Água', icon: 'water' }, { id: 'shopping', label: 'Compras', icon: 'cart' }, { id: 'profile', label: 'Perfil', icon: 'profile' },
 ];
 function Navigation({active, desktop = false}: { active: Tab; desktop?: boolean }) {
   return <nav className={desktop ? undefined : 'bottom-nav brief-nav nc-nav'} aria-label={desktop ? 'Navegação lateral' : 'Navegação principal'}>
-    {navigation.map(({id,label,icon}) => <Link key={id} href={tabs[id]} aria-current={active === id ? 'page' : undefined} className={active === id ? 'active' : ''}>{icon ? <BrandIcon name={icon} size={27} /> : <Home size={23} />}<span>{label}</span></Link>)}
+    {navigation.map(({id,label,icon}) => <Link key={id} href={tabs[id]} aria-current={active === id ? 'page' : undefined} className={active === id ? 'active' : ''}><BrandIcon name={icon} size={28} /><span>{label}</span></Link>)}
   </nav>;
 }
 function Avatar({ person = 'couple', size = 42 }: { person?: 'couple' | 'ana' | 'guilherme'; size?: number }) {
@@ -263,7 +263,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <Link className="brief-setting" href="/preferencias"><BrandIcon name="habits" /><span><b>Preferências alimentares</b><small>Estilo, restrições e ingredientes</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/favoritos"><BrandIcon name="heart" /><span><b>Receitas favoritas</b><small>{useFirebaseBackend ? 'Salvas na sua conta' : 'Salvas neste navegador'}</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/casal"><BrandIcon name="heart" /><span><b>Nosso espaço</b><small>Convite e progresso do casal</small></span><ChevronRight /></Link>
-          {useFirebaseBackend && <Link className="brief-setting" href="/seguranca"><BrandIcon name="profile" /><span><b>Segurança da conta</b><small>Alterar minha senha</small></span><ChevronRight /></Link>}
+          {useFirebaseBackend && <Link className="brief-setting" href="/seguranca"><BrandIcon name="security" /><span><b>Segurança da conta</b><small>Alterar minha senha</small></span><ChevronRight /></Link>}
           <Link className="brief-setting" href="/privacidade"><BrandIcon name="profile" /><span><b>Privacidade</b><small>O que é individual e compartilhado</small></span><ChevronRight /></Link>
           {hydration.userId ? <><button className="brief-setting" disabled={signingOut} onClick={() => void signOut()}><LogOut size={22} /><b>{signingOut ? 'Saindo…' : 'Sair da conta'}</b><ChevronRight /></button></> : <div className="nc-profile-access"><p>Entre para guardar seus registros de água e conectar as duas contas.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></div>}
           {profileMessage && <p role="status" className="brief-hint">{profileMessage}</p>}

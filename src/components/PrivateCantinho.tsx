@@ -9,6 +9,8 @@ import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { readHydrationSetup } from '@/lib/backend/personal';
 import type { HydrationSetup } from '@/lib/hydration-setup';
 
+const hydrationSetupEnabled = useFirebaseBackend && process.env.NEXT_PUBLIC_HYDRATION_SETUP_ENABLED === 'true';
+
 type Access =
   | { state: 'checking' | 'guest' }
   | { state: 'error'; uid: string }
@@ -27,7 +29,7 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
     const stop = watchAccount((uid) => {
       const current = ++generation;
       if (!uid) { setAccess({state:'guest'}); return; }
-      if (!useFirebaseBackend) { setAccess({state:'ready',uid,profile:null,previousGoal:null}); return; }
+      if (!hydrationSetupEnabled) { setAccess({state:'ready',uid,profile:null,previousGoal:null}); return; }
       // Unmount any previous account immediately while validating the current one.
       setAccess(old => old.state === 'ready' && old.uid === uid ? old : {state:'checking'});
       void readHydrationSetup(uid).then(
@@ -40,7 +42,7 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
 
   useEffect(() => {
     if (access.state === 'guest' && !signingOut) router.replace('/login');
-    if (access.state === 'ready' && editing && !useFirebaseBackend) router.replace('/agua/meta');
+    if (access.state === 'ready' && editing && !hydrationSetupEnabled) router.replace('/agua/meta');
   }, [access.state, editing, router, signingOut]);
 
   async function leave() {
@@ -51,7 +53,7 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
     finally { setSigningOut(false); }
   }
 
-  if (access.state === 'ready' && useFirebaseBackend && (!access.profile || editing)) {
+  if (access.state === 'ready' && hydrationSetupEnabled && (!access.profile || editing)) {
     const uid = access.uid;
     return <HydrationSetupForm key={uid} uid={uid} profile={access.profile} previousGoal={access.previousGoal}
       editing={editing && Boolean(access.profile)} signingOut={signingOut} signOutError={signOutError} onSignOut={leave}
@@ -61,14 +63,15 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
       }} />;
   }
   if (access.state === 'ready' && !editing) return <Cantinho key={access.uid} pathname={pathname} />;
+  if (access.state !== 'error') return <main id="conteudo" aria-busy="true" />;
   return <main id="conteudo" className="nc-auth nc-auth-wait"><div className="nc-auth-panel">
     <p className="nc-eyebrow">NOSSO CANTINHO</p>
-    <h1>{access.state === 'error' ? 'Não conseguimos carregar sua configuração' : 'Só um instante'}</h1>
-    {access.state === 'error' ? <>
+    <h1>Não conseguimos carregar sua configuração</h1>
+    <>
       <p role="alert">Confira sua conexão e tente novamente. Seus registros não foram alterados.</p>
       <button className="nc-primary" onClick={() => { setAccess({state:'checking'}); setRetry(v => v + 1); }}>Tentar novamente</button>
       <button type="button" disabled={signingOut} onClick={() => void leave()}>Sair da conta</button>
       {signOutError && <p role="alert">Não foi possível sair. Tente novamente.</p>}
-    </> : <p role="status">{access.state === 'guest' ? 'Abrindo o login…' : 'Conferindo seu acesso…'}</p>}
+    </>
   </div></main>;
 }
