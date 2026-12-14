@@ -8,7 +8,7 @@ import { BrandIcon } from '@/components/BrandIcon';
 import type { BrandIconName } from '@/components/BrandIcon';
 import { activeTab, isExtraPage, recipeSlug, tabs } from '@/lib/screens';
 import type { Tab } from '@/lib/screens';
-import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Coffee, Droplet, Globe, Heart, IceCreamCone, Leaf, LogOut, Minus, MoonStar, Plus, Search, Sandwich, Sun, Target, UserRound } from 'lucide-react';
+import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Globe, Heart, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
 import { closeAccountSession } from '@/lib/backend/auth';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useHydration } from '@/hooks/useHydration';
@@ -23,18 +23,13 @@ import { COUPLE_SPRITE_URL, WaterCelebration } from '@/components/WaterCelebrati
 import { waterCelebration } from '@/lib/water-celebration';
 import { startOfHydrationDay } from '@/lib/calendar';
 import { briefRecipes } from '@/lib/brief-recipes';
-import { catalogMatches, dailyRecipePicks, dedupeExternalRecipes, MEAL_CATEGORIES, recipeCategory, scaledIngredient } from '@/lib/recipe-catalog-ui';
+import { RecipeArtwork } from '@/components/RecipeArtwork';
+import { catalogMatches, dailyRecipePicks, dedupeExternalRecipes, MEAL_CATEGORIES, mixRecipeCategories, recipeCategory, scaledIngredient } from '@/lib/recipe-catalog-ui';
 import type { CatalogFilter, MealCategory } from '@/lib/recipe-catalog-ui';
 
-const recipes = briefRecipes;
+const recipes = mixRecipeCategories(briefRecipes);
 const RECIPE_PAGE_SIZE = 20;
-const coverIcons = { cafe:Coffee, almoco:Sun, jantar:MoonStar, lanche:Sandwich, sobremesa:IceCreamCone };
-function CategoryCover({image}: {image: string}) {
-  const group = image.split(':')[1] as keyof typeof coverIcons;
-  const Icon = coverIcons[group] ?? ChefHat;
-  return <div className="nc-recipe-category-cover" data-cover={group || undefined} aria-hidden="true"><Icon strokeWidth={1.45}/></div>;
-}
-const hasCategoryCover = (image:string) => !image || image.startsWith('category:');
+const hasIllustration = (image:string) => !image || image.startsWith('category:');
 const isAtlas = (image: string) => image.startsWith('atlas:');
 function AtlasPhoto({ image, className = '' }: {image:string; className?:string}) {
   return <div aria-hidden="true" className={'nc-recipe-atlas ' + className} data-food={image.slice(6)} />;
@@ -233,7 +228,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
             <Link className="brief-section-title rose" href="/receitas"><BrandIcon name="recipes" size={26} /><h2 id="catalog-title">Ideias de hoje</h2><ChevronRight /></Link>
             <div className="nc-catalog-grid">{featuredRecipes.map(recipe => (
               <Link className="nc-catalog-card" href={'/receitas/' + recipeSlug(recipe.title)} key={recipe.title}>
-                {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasCategoryCover(recipe.image) ? <CategoryCover image={recipe.image} /> : <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />}
+                {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasIllustration(recipe.image) ? <RecipeArtwork recipe={recipe} /> : <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />}
                 <span><strong>{recipe.title}</strong><small>{recipe.time} · {recipeCategory(recipe) ?? recipe.tag}</small></span>
               </Link>
             ))}</div>
@@ -251,7 +246,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
         <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={isSaved(recipeKey(selected),selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Heart size={22} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} /></button></header>
         <div className="brief-body brief-detail">{favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {isAtlas(selected.image) ? <figure className="nc-atlas-detail"><AtlasPhoto image={selected.image} /><figcaption>Imagem ilustrativa</figcaption></figure> : hasCategoryCover(selected.image) ? <CategoryCover image={selected.image} /> : <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
+          {isAtlas(selected.image) ? <figure className="nc-atlas-detail"><AtlasPhoto image={selected.image} /><figcaption>Imagem ilustrativa</figcaption></figure> : hasIllustration(selected.image) ? <figure className="nc-dish-art-detail"><RecipeArtwork recipe={selected} /><figcaption>Ilustração da receita</figcaption></figure> : <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
           <h1>{selected.title}</h1><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {recipeCategory(selected) ?? selected.tag}</p>
           <div className="brief-pills" aria-label="Seções da receita">{(['Resumo', 'Ingredientes', 'Preparo'] as const).map((section) => <button key={section} aria-pressed={detailTab === section} onClick={() => setDetailTab(section)}>{section}</button>)}</div>
           {baseServings && <div className="brief-portion"><span><UserRound size={19} /> <b>Porções</b></span><button aria-label="Diminuir porções" disabled={portions <= 1} onClick={() => setPortions(portions - 1)}><Minus size={17} /></button><output aria-label="Porções selecionadas">{portions}</output><button aria-label="Aumentar porções" disabled={portions >= 8} onClick={() => setPortions(portions + 1)}><Plus size={17} /></button></div>}
@@ -288,7 +283,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <div className="brief-list nc-recipe-library">{visibleRecipes.slice(0,recipeLimit).map((recipe) => <article key={recipeKey(recipe)}>
             <button className="brief-recipe-link" onClick={() => viewRecipe(recipe)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasCategoryCover(recipe.image) ? <CategoryCover image={recipe.image} /> : <img loading="lazy" src={recipe.image} alt="" />}<span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipeCategory(recipe) ?? recipe.tag}</small></span>
+              {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasIllustration(recipe.image) ? <RecipeArtwork recipe={recipe} /> : <img loading="lazy" src={recipe.image} alt="" />}<span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipeCategory(recipe) ?? recipe.tag}</small></span>
             </button><button className="brief-icon" disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(recipe)} aria-label={`${isSaved(recipeKey(recipe),recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={isSaved(recipeKey(recipe),recipe.title) ? 'currentColor' : 'none'} /></button>
           </article>)}</div>
           {visibleRecipes.length > recipeLimit && <button className="nc-recipe-more" type="button" onClick={() => setRecipeLimit(count => count+RECIPE_PAGE_SIZE)}>Mostrar mais receitas <ChevronRight size={17} /></button>}
