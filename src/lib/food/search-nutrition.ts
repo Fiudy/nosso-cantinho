@@ -1,3 +1,5 @@
+import { catalogSource, normalizeFood, searchCatalog } from './taco-catalog.ts';
+
 
 type Nutrient = { name: string; value: number; unit: string | null };
 type Food = { id: string; name: string; source: string; nutrients: Nutrient[]; basis?: string; dataType?: string | null };
@@ -10,8 +12,9 @@ type FdcFood = {
 };
 type TacoFood = {
   id: number;
-  name: string;
+  name?: string;
   description?: string;
+  category?: { name?: string };
   baseQty?: number;
   kcal?: number | null;
   protein?: number | null;
@@ -48,10 +51,12 @@ async function searchTaco(query: string, key: string): Promise<Food[]> {
   const payload = await response.json() as { results?: TacoFood[] };
   if (!Array.isArray(payload?.results)) throw new Error('Unexpected TacoAPI response');
   return payload.results.slice(0, 12).flatMap((food) => {
-    if (!food || !Number.isInteger(food.id) || typeof food.name !== 'string' || !food.name.trim()) return [];
+    const description = food?.description?.trim() || food?.name?.trim();
+    if (!food || !Number.isInteger(food.id) || !description) return [];
     return [{
       id: 'taco-' + food.id,
-      name: food.name.trim(),
+      name: description,
+      category: typeof food.category?.name === 'string' ? food.category.name : undefined,
       basis: isNumber(food.baseQty) && food.baseQty > 0 ? 'Por ' + food.baseQty + ' g.' : undefined,
       nutrients: tacoNutrients.flatMap(([field, name, unit]) => {
         const value = food[field];
@@ -65,14 +70,21 @@ async function searchTaco(query: string, key: string): Promise<Food[]> {
 async function searchUsda(query: string, key: string): Promise<Food[]> {
   const url = new URL('https://api.nal.usda.gov/fdc/v1/foods/search');
   url.searchParams.set('query', query);
-  url.searchParams.set('pageSize', '12');
+  url.searchParams.set('pageSize', '25');
+  for (const type of ['Foundation','SR Legacy','Survey (FNDDS)']) url.searchParams.append('dataType',type);
   url.searchParams.set('api_key', key);
   const response = await fetch(url, { redirect: 'error', next: { revalidate: 3600 }, signal: AbortSignal.timeout(6000) });
   if (!response.ok) throw new Error('FoodData Central unavailable');
   const payload = await response.json() as { foods?: FdcFood[] };
   if (!Array.isArray(payload?.foods)) throw new Error('Unexpected FoodData Central response');
-  return payload.foods.slice(0, 12).flatMap((food) => {
+  const priority: Record<string,number> = { Foundation:0, 'SR Legacy':1, 'Survey (FNDDS)':2 };
+  const allowed = payload.foods.filter(food=>food && food.dataType !== 'Branded').sort((a,b)=>(priority[a.dataType ?? ''] ?? 5) - (priority[b.dataType ?? ''] ?? 5));
+  const unique = new Set<string>();
+  return allowed.flatMap((food) => {
     if (!food || !Number.isInteger(food.fdcId) || typeof food.description !== 'string' || !food.description.trim()) return [];
+    const nameKey = normalizeFood(food.description).replace(/[^a-z0-9]+/g,' ').trim();
+    if (!nameKey || unique.has(nameKey)) return [];
+    unique.add(nameKey);
     return [{
       id: 'usda-' + food.fdcId,
       name: food.description.trim(),
@@ -86,7 +98,7 @@ async function searchUsda(query: string, key: string): Promise<Food[]> {
       ),
       source: usdaLabel,
     }];
-  });
+  }).slice(0,12);
 }
 
 async function sourceResult(source: Omit<Source, 'status'>, key: string | undefined, search: (key: string) => Promise<Food[]>): Promise<{ source: Source; foods: Food[] }> {
@@ -99,7 +111,7 @@ async function sourceResult(source: Omit<Source, 'status'>, key: string | undefi
   }
 }
 
-export async function searchNutrition(request: Request) {
+export async function searchNutrition(request: Request, localSearch: typeof searchCatalog = searchCatalog) {
   const params = new URL(request.url).searchParams;
   const query = params.get('q')?.trim() ?? '';
   const source = params.get('source') ?? 'all';
@@ -107,10 +119,23 @@ export async function searchNutrition(request: Request) {
   if (query.length < 2 || query.length > 80) {
     return Response.json({ error: 'Digite de 2 a 80 caracteres para pesquisar.' }, { status: 400 });
   }
-  const results = await Promise.all([
-    sourceResult({ id: 'taco', label: tacoLabel }, process.env.TACO_RAPIDAPI_KEY, (key) => searchTaco(query, key)),
-    ...(source === 'all' ? [sourceResult({ id: 'usda', label: usdaLabel }, process.env.USDA_FDC_API_KEY, (key) => searchUsda(query, key))] : []),
-  ]);
+  // The licensed local database is authoritative for Brazilian foods. Keep
+  // provider results separate; never merge unlike branded foods under one name.
+  let localAvailable = true;
+  try {
+    const foods = localSearch(query);
+    if (foods.length) return Response.json({ foods, sources: [{id:'taco-local',label:catalogSource,status:'ok'}] });
+  } catch {
+    localAvailable = false;
+  }
+  const taco = await sourceResult({ id: 'taco', label: tacoLabel }, process.env.TACO_RAPIDAPI_KEY, (key) => searchTaco(query, key));
+  const results = [taco];
+  if (source === 'all' && !taco.foods.length) {
+    results.push(await sourceResult({ id: 'usda', label: usdaLabel }, process.env.USDA_FDC_API_KEY, (key) => searchUsda(query, key)));
+  }
+  if (source === 'taco' && localAvailable && !taco.foods.length) {
+    return Response.json({foods: [], sources: [{id:'taco-local',label:catalogSource,status:'ok'},taco.source]});
+  }
   const sources = results.map(({ source }) => source);
   if (sources.every(({ status }) => status === 'not-configured')) {
     return Response.json({ sources, error: 'A busca de alimentos por nome ainda não foi configurada.' }, { status: 503 });

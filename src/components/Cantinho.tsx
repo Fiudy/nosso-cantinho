@@ -22,6 +22,11 @@ import { CoupleWaterSync, PartnerWaterCard, coupleWaterEnabled } from '@/compone
 import { briefRecipes } from '@/lib/brief-recipes';
 
 const recipes = briefRecipes;
+const featuredRecipes = recipes.slice(-4);
+const isAtlas = (image: string) => image.startsWith('atlas:');
+function AtlasPhoto({ image, className = '' }: {image:string; className?:string}) {
+  return <div aria-hidden="true" className={'nc-recipe-atlas ' + className} data-food={image.slice(6)} />;
+}
 const recipeKey = (recipe: Recipe) => recipe.id ? 'meal-' + recipe.id : recipeSlug(recipe.title);
 type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string };
 const volume = (ml: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(ml / 1000);
@@ -170,7 +175,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
       : apiRecipes.filter(item => !local.some(recipe => recipe.title === item.title));
     return [...local, ...externalRecipes].filter((recipe) =>
       (!favoritesOnly || isSaved(recipeKey(recipe),recipe.title)) &&
-      (filter === 'Todas' || (filter === 'Rápidas' && Number.parseInt(recipe.time) <= 25) || (filter === 'Leves' && ['Vegetariana', 'Equilibrada'].includes(recipe.tag)) || (filter === 'Proteicas' && ['Proteica', 'Equilibrada'].includes(recipe.tag))));
+      (filter === 'Todas' || (filter === 'Rápidas' && Number.parseInt(recipe.time) <= 25) || (filter === 'Leves' && ['Vegetariana', 'Equilibrada'].includes(recipe.tag)) || (filter === 'Proteicas' && ['Proteica', 'Equilibrada'].includes(recipe.tag)) || (['Café da manhã', 'Lanche'].includes(filter) && recipe.tag === filter)));
   }, [apiRecipes, isSaved, favoritesOnly, filter, query, remoteSaved, hydration.userId]);
   const hydrationCards = () => <div className="brief-pair">
     <button className="brief-water-card" onClick={() => (hydration.userId ? go('water') : login())}>
@@ -191,12 +196,13 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <section><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
           <section className="nc-catalog" aria-labelledby="catalog-title">
             <Link className="brief-section-title rose" href="/receitas"><BrandIcon name="recipes" size={26} /><h2 id="catalog-title">Do nosso catálogo</h2><ChevronRight /></Link>
-            <div className="nc-catalog-grid">{recipes.map(recipe => (
+            <div className="nc-catalog-grid">{featuredRecipes.map(recipe => (
               <Link className="nc-catalog-card" href={'/receitas/' + recipeSlug(recipe.title)} key={recipe.title}>
-                <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />
+                {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />}
                 <span><strong>{recipe.title}</strong><small>{recipe.time} · {recipe.tag}</small></span>
               </Link>
             ))}</div>
+            <Link href="/receitas" className="nc-taco-link">Ver as {recipes.length} receitas do nosso catálogo <ChevronRight size={17} /></Link>
             <Link href="/alimentos?fonte=taco" className="nc-taco-link"><BrandIcon name="habits" size={24} />Explorar alimentos brasileiros na TACO<ChevronRight size={17} /></Link>
           </section>
           <section><Link className="brief-section-title" href="/agua/historico"><ChartNoAxesColumnIncreasing /><h2>Seu progresso de água</h2><ChevronRight /></Link>
@@ -210,13 +216,13 @@ export function Cantinho({ pathname }: { pathname: string }) {
         <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={isSaved(recipeKey(selected),selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Heart size={22} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} /></button></header>
         <div className="brief-body brief-detail">{favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {selected.image && <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
+          {isAtlas(selected.image) ? <figure className="nc-atlas-detail"><AtlasPhoto image={selected.image} /><figcaption>Imagem ilustrativa</figcaption></figure> : selected.image && <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
           <h1>{selected.title}</h1><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {selected.tag}</p>
           <div className="brief-pills" aria-label="Seções da receita">{(['Resumo', 'Ingredientes', 'Preparo'] as const).map((section) => <button key={section} aria-pressed={detailTab === section} onClick={() => setDetailTab(section)}>{section}</button>)}</div>
           <div className="brief-portion"><span><UserRound size={19} /> <b>Porções</b></span><button aria-label="Diminuir porções" disabled={portions <= 1} onClick={() => setPortions(portions - 1)}><Minus size={17} /></button><output>{portions}</output><button aria-label="Aumentar porções" disabled={portions >= 8} onClick={() => setPortions(portions + 1)}><Plus size={17} /></button></div>
           {(detailLoading || detailError) && <p className="brief-hint" role="status">{detailLoading ? 'Carregando receita…' : detailError}</p>}
           {detailTab === 'Resumo' && <div className="brief-detail-copy"><p>{selected.description}</p><h3>Informação nutricional</h3><p>Valores por porção ainda não calculados.</p>{selected.id && <p>Receita fornecida por TheMealDB.</p>}</div>}
-          {detailTab === 'Ingredientes' && <div className="brief-detail-copy">{selected.ingredients ? <><p>Lista base para 2 porções.{portions !== 2 && ` Para ${portions}, multiplique as medidas por ${volume(portions * 500)}.`}</p><ul>{selected.ingredients.map((item) => <li key={item}>{item}</li>)}</ul></> : <p>Ingredientes não disponíveis nesta sugestão.</p>}</div>}
+          {detailTab === 'Ingredientes' && <div className="brief-detail-copy">{selected.ingredients ? <><p>Lista base para 2 porções.{portions !== 2 && ` Para ${portions}, multiplique as medidas por ${volume(portions * 500)}.`}</p><ul>{selected.ingredients.map((item) => <li key={item}>{item}</li>)}</ul>{!selected.id && <Link className="nc-taco-link" href="/alimentos?fonte=taco">Consultar ingredientes na TACO<ChevronRight size={17}/></Link>}</> : <p>Ingredientes não disponíveis nesta sugestão.</p>}</div>}
           {detailTab === 'Preparo' && <div className="brief-detail-copy brief-recipe-prep"><Art name="cooking" width={125} height={105} />{selected.steps ? <ol>{selected.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p>Modo de preparo não disponível nesta sugestão.</p>}</div>}
           <div className="brief-detail-cta"><button disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Bookmark size={18} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} />{isSaved(recipeKey(selected),selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
         </div>
@@ -225,7 +231,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
         <div className="brief-body">
           {!favoritesOnly && <RecipeShortcuts />}
           <label className="brief-search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar receitas saudáveis" aria-label="Buscar receitas saudáveis" /></label>
-          <div className="brief-pills">{['Todas', 'Rápidas', 'Leves', 'Proteicas'].map((value) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}</div>
+          <div className="brief-pills">{['Todas', 'Rápidas', 'Café da manhã', 'Lanche', 'Leves', 'Proteicas'].map((value) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}</div>
           <h2 className="brief-list-title">{favoritesOnly ? 'Receitas favoritas' : 'Destaques para vocês'} <Heart size={17} fill="currentColor" /></h2>
           {recipeSearchLoading && <p role="status" className="brief-hint">Buscando mais ideias…</p>}
           {recipeSearchError && <p className="brief-hint" role="status">{recipeSearchError}</p>}
@@ -236,7 +242,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <div className="brief-list">{visibleRecipes.map((recipe) => <article key={recipeKey(recipe)}>
             <button className="brief-recipe-link" onClick={() => viewRecipe(recipe)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={recipe.image || art('icon-recipes')} alt="" /><span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipe.tag}</small></span>
+              {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : <img src={recipe.image || art('icon-recipes')} alt="" />}<span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipe.tag}</small></span>
             </button><button className="brief-icon" disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(recipe)} aria-label={`${isSaved(recipeKey(recipe),recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={isSaved(recipeKey(recipe),recipe.title) ? 'currentColor' : 'none'} /></button>
           </article>)}</div>
         </div>
