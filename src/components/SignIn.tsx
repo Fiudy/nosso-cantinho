@@ -68,7 +68,7 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
     <button ref={continueRef} onClick={() => router.replace('/')}>Ir para o início</button>
   </main>;
 
-  return <main id="conteudo" className="nc-auth">
+  return <main id="conteudo" className="nc-auth nc-auth-arrive">
     <div className="nc-auth-art">
       <div className="nc-auth-brand"><Image src="/assets/brief/app-icon.webp" width={43} height={44} alt="" /><b>Nosso Cantinho</b></div>
       <Image className="nc-auth-couple" src="/assets/brief/hero-couple.webp" width={577} height={342} alt="" priority />

@@ -7,3 +7,9 @@ Cada nova receita tem tempo estimado, rendimento-base de duas porções, ingredi
 O catálogo local pode ser buscado por nome e ingredientes, por refeição e por até 20 minutos. O TheMealDB é uma busca separada, com autoria e idioma da fonte preservados. A troca de porções recalcula quantidades explícitas dos ingredientes locais. Temperos a gosto, intervalos, instruções e rendimento externo não são inventados.
 
 Valide com `node --test tests/house-recipes.test.mjs tests/recipe-catalog-ui.test.mjs tests/regional-recipes.test.mjs tests/recipe-art.test.mjs`, lint, typecheck e build.
+
+## Fotografias reais
+
+Foram acrescentadas 16 fotografias reais de referência, com aprovação para reutilização indicada na página de cada arquivo do Wikimedia Commons. As fotografias são de versões reais do prato; não pretendem mostrar exatamente o resultado das medidas do aplicativo. No detalhe da receita, são identificadas como foto de referência com obra, fotógrafo, origem, licença e adaptação (compressão para WebP; recorte em um caso).
+
+O primeiro painel sugere três receitas com foto de referência e mantém uma sugestão rotativa de todo o catálogo. Quando não localizamos uma fotografia correspondente e licenciada, permanece a ilustração, sem apresentá-la como foto. Os créditos ficam também em `src/lib/recipe-photos.ts`. As condições de cada fotografia se aplicam separadamente ao arquivo de imagem; outras partes do código e do catálogo não mudam de licença.

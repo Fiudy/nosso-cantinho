@@ -9,7 +9,6 @@ import type { BrandIconName } from '@/components/BrandIcon';
 import { activeTab, isExtraPage, recipeSlug, tabs } from '@/lib/screens';
 import type { Tab } from '@/lib/screens';
 import { ArrowLeft, Bookmark, ChartNoAxesColumnIncreasing, ChefHat, ChevronRight, Clock3, Droplet, Globe, Heart, Leaf, LogOut, Minus, Plus, Search, Target, UserRound } from 'lucide-react';
-import { closeAccountSession } from '@/lib/backend/auth';
 import { useFavorites } from '@/hooks/useFavorites';
 import { useHydration } from '@/hooks/useHydration';
 import { ExtraScreen, RecipeShortcuts } from '@/components/extra/ExtraScreen';
@@ -24,6 +23,8 @@ import { waterCelebration } from '@/lib/water-celebration';
 import { startOfHydrationDay } from '@/lib/calendar';
 import { briefRecipes } from '@/lib/brief-recipes';
 import { RecipeArtwork } from '@/components/RecipeArtwork';
+import { RecipePhoto } from '@/components/RecipePhoto';
+import { recipePhoto } from '@/lib/recipe-photos';
 import { catalogMatches, dailyRecipePicks, dedupeExternalRecipes, MEAL_CATEGORIES, mixRecipeCategories, recipeCategory, scaledIngredient } from '@/lib/recipe-catalog-ui';
 import type { CatalogFilter, MealCategory } from '@/lib/recipe-catalog-ui';
 
@@ -52,7 +53,7 @@ function Avatar({ person = 'couple', size = 42 }: { person?: 'couple' | 'ana' | 
 function Art({ name, width, height, className }: { name: string; width: number; height: number; className?: string }) {
   return <Image src={art(name)} alt="" width={width} height={height} className={className} />;
 }
-export function Cantinho({ pathname }: { pathname: string }) {
+export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: string; onSignOut: () => Promise<void>; signOutError: boolean }) {
   const router = useRouter();
   const tab = activeTab(pathname);
   const extraPage = isExtraPage(pathname) ? pathname : null;
@@ -147,21 +148,12 @@ export function Cantinho({ pathname }: { pathname: string }) {
   const [origin, setOrigin] = useState<'house'|'external'>('house');
   const [recipeLimit, setRecipeLimit] = useState(RECIPE_PAGE_SIZE);
   const externalMode = pathname === '/receitas' && origin === 'external';
-  const featuredRecipes = useMemo(() => dailyRecipePicks(recipes,hydration.day), [hydration.day]);
+  const featuredRecipes = useMemo(() => {
+    const withPhotos = dailyRecipePicks(recipes.filter(item => recipePhoto(item.title)),hydration.day,3);
+    return [...new Set([...withPhotos,...dailyRecipePicks(recipes,hydration.day)])].slice(0,4);
+  }, [hydration.day]);
+  const selectedPhoto = selected && !selected.id ? recipePhoto(selected.title) : undefined;
   const baseServings = selected?.servings ?? (selected && !selected.id ? 2 : null);
-  const [profileMessage, setProfileMessage] = useState('');
-  const [signingOut, setSigningOut] = useState(false);
-  const signOut = async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-    setProfileMessage('');
-    try {
-      await closeAccountSession();
-      router.replace('/');
-    } catch {
-      setProfileMessage('Não foi possível sair. Tente novamente.');
-    } finally { setSigningOut(false); }
-  };
   useEffect(() => {
     setApiRecipes([]);
     setRecipeSearchError('');
@@ -199,7 +191,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     return () => controller.abort();
   }, [externalId]);
-  const visibleRecipes = useMemo(() => {
+  const visibleRecipes = useMemo<Recipe[]>(() => {
     if (externalMode) return apiRecipes;
     const local = recipes.filter(recipe => catalogMatches(recipe,query,filter,quick));
     if (!favoritesOnly) return local;
@@ -219,6 +211,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
     {coupleWaterEnabled && <CoupleWaterSync day={hydration.day} />}
     <aside className="desktop-rail"><Link href="/" className="brand"><Art name="app-icon" width={45} height={45} /><span>Nosso<br />Cantinho</span></Link><Navigation active={tab} desktop /><div className="nc-rail-note"><Art name="couple" width={132} height={100} /><p>Vida saudável a dois</p></div></aside>
     <section className="phone-content brief-content">
+      <div className="nc-route-stage" key={pathname}>
       {extraPage && <ExtraScreen key={extraPage} path={extraPage} hydration={hydration} onCelebrate={celebrateAction} />}
       {!extraPage && tab === 'home' && <>
         <header className="nc-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
@@ -226,12 +219,12 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <section><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
           <section className="nc-catalog" aria-labelledby="catalog-title">
             <Link className="brief-section-title rose" href="/receitas"><BrandIcon name="recipes" size={26} /><h2 id="catalog-title">Ideias de hoje</h2><ChevronRight /></Link>
-            <div className="nc-catalog-grid">{featuredRecipes.map(recipe => (
+            <div className="nc-catalog-grid">{featuredRecipes.map(recipe => { const photo = recipePhoto(recipe.title); return (
               <Link className="nc-catalog-card" href={'/receitas/' + recipeSlug(recipe.title)} key={recipe.title}>
-                {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasIllustration(recipe.image) ? <RecipeArtwork recipe={recipe} /> : <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />}
+                {photo ? <RecipePhoto photo={photo} /> : isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasIllustration(recipe.image) ? <RecipeArtwork recipe={recipe} /> : <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />}
                 <span><strong>{recipe.title}</strong><small>{recipe.time} · {recipeCategory(recipe) ?? recipe.tag}</small></span>
               </Link>
-            ))}</div>
+            ); })}</div>
             <Link href="/receitas" className="nc-taco-link">Ver as {recipes.length} receitas do nosso catálogo <ChevronRight size={17} /></Link>
             <Link href="/alimentos?fonte=taco" className="nc-taco-link"><BrandIcon name="habits" size={24} />Explorar alimentos brasileiros na TACO<ChevronRight size={17} /></Link>
           </section>
@@ -246,7 +239,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
         <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={isSaved(recipeKey(selected),selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Heart size={22} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} /></button></header>
         <div className="brief-body brief-detail">{favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {isAtlas(selected.image) ? <figure className="nc-atlas-detail"><AtlasPhoto image={selected.image} /><figcaption>Imagem ilustrativa</figcaption></figure> : hasIllustration(selected.image) ? <figure className="nc-dish-art-detail"><RecipeArtwork recipe={selected} /><figcaption>Ilustração da receita</figcaption></figure> : <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
+          {selectedPhoto ? <RecipePhoto photo={selectedPhoto} detail /> : isAtlas(selected.image) ? <figure className="nc-atlas-detail"><AtlasPhoto image={selected.image} /><figcaption>Imagem ilustrativa</figcaption></figure> : hasIllustration(selected.image) ? <figure className="nc-dish-art-detail"><RecipeArtwork recipe={selected} /><figcaption>Ilustração da receita</figcaption></figure> : <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
           <h1>{selected.title}</h1><p className="brief-meta"><Clock3 size={15} /> {selected.time} <Leaf size={15} /> {recipeCategory(selected) ?? selected.tag}</p>
           <div className="brief-pills" aria-label="Seções da receita">{(['Resumo', 'Ingredientes', 'Preparo'] as const).map((section) => <button key={section} aria-pressed={detailTab === section} onClick={() => setDetailTab(section)}>{section}</button>)}</div>
           {baseServings && <div className="brief-portion"><span><UserRound size={19} /> <b>Porções</b></span><button aria-label="Diminuir porções" disabled={portions <= 1} onClick={() => setPortions(portions - 1)}><Minus size={17} /></button><output aria-label="Porções selecionadas">{portions}</output><button aria-label="Aumentar porções" disabled={portions >= 8} onClick={() => setPortions(portions + 1)}><Plus size={17} /></button></div>}
@@ -280,12 +273,12 @@ export function Cantinho({ pathname }: { pathname: string }) {
           {favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
           {(favorites.loading || savedSearchLoading) && <p role="status">Carregando receitas salvas…</p>}
           {!visibleRecipes.length && !recipeSearchLoading && !favorites.error && !favorites.loading && !savedSearchLoading && (!favoritesOnly || !useFirebaseBackend || hydration.userId) && <p className="brief-hint">{favoritesOnly ? 'Nenhuma receita salva para esses filtros.' : externalMode && query.trim().length < 2 ? 'Digite pelo menos duas letras para buscar.' : 'Não encontramos receitas com esses filtros.'}</p>}
-          <div className="brief-list nc-recipe-library">{visibleRecipes.slice(0,recipeLimit).map((recipe) => <article key={recipeKey(recipe)}>
+          <div className="brief-list nc-recipe-library">{visibleRecipes.slice(0,recipeLimit).map((recipe) => { const photo = recipe.id ? undefined : recipePhoto(recipe.title); return <article key={recipeKey(recipe)}>
             <button className="brief-recipe-link" onClick={() => viewRecipe(recipe)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasIllustration(recipe.image) ? <RecipeArtwork recipe={recipe} /> : <img loading="lazy" src={recipe.image} alt="" />}<span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipeCategory(recipe) ?? recipe.tag}</small></span>
+              {photo ? <RecipePhoto photo={photo} /> : isAtlas(recipe.image) ? <AtlasPhoto image={recipe.image} /> : hasIllustration(recipe.image) ? <RecipeArtwork recipe={recipe} /> : <img loading="lazy" src={recipe.image} alt="" />}<span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipeCategory(recipe) ?? recipe.tag}</small></span>
             </button><button className="brief-icon" disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(recipe)} aria-label={`${isSaved(recipeKey(recipe),recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={isSaved(recipeKey(recipe),recipe.title) ? 'currentColor' : 'none'} /></button>
-          </article>)}</div>
+          </article>; })}</div>
           {visibleRecipes.length > recipeLimit && <button className="nc-recipe-more" type="button" onClick={() => setRecipeLimit(count => count+RECIPE_PAGE_SIZE)}>Mostrar mais receitas <ChevronRight size={17} /></button>}
         </div>
       </>)}
@@ -322,10 +315,11 @@ export function Cantinho({ pathname }: { pathname: string }) {
           <Link className="brief-setting" href="/casal"><BrandIcon name="heart" /><span><b>Nosso espaço</b><small>Convite e progresso do casal</small></span><ChevronRight /></Link>
           {useFirebaseBackend && <Link className="brief-setting" href="/seguranca"><BrandIcon name="security" /><span><b>Segurança da conta</b><small>Alterar minha senha</small></span><ChevronRight /></Link>}
           <Link className="brief-setting" href="/privacidade"><BrandIcon name="profile" /><span><b>Privacidade</b><small>O que é individual e compartilhado</small></span><ChevronRight /></Link>
-          {hydration.userId ? <><button className="brief-setting" disabled={signingOut} onClick={() => void signOut()}><LogOut size={22} /><b>{signingOut ? 'Saindo…' : 'Sair da conta'}</b><ChevronRight /></button></> : <div className="nc-profile-access"><p>Entre para guardar seus registros de água e conectar as duas contas.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></div>}
-          {profileMessage && <p role="status" className="brief-hint">{profileMessage}</p>}
+          {hydration.userId ? <><button className="brief-setting" onClick={() => void onSignOut()}><LogOut size={22} /><b>Sair da conta</b><ChevronRight /></button></> : <div className="nc-profile-access"><p>Entre para guardar seus registros de água e conectar as duas contas.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></div>}
+          {signOutError && <p role="alert" className="brief-hint">Não foi possível sair. Tente novamente.</p>}
         </div>
       </>)}
+      </div>
       {reaction && reaction.uid === hydration.userId && reaction.path === pathname && <WaterCelebration key={reaction.id} kind={reaction.kind} detail={reaction.detail} onFinish={clearReaction} />}
       <span className="water-action-live" role="status">{reaction?.kind === 'action' && reaction.uid === hydration.userId && reaction.path === pathname ? reaction.detail : ''}</span>
       <Navigation active={tab} />
