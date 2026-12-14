@@ -67,3 +67,13 @@ export function scaledIngredient(ingredient: string, target: number, base: numbe
   }
   return Number.isFinite(amount) && amount > 0 ? `${format.format(amount * target / base)} ${rest}` : ingredient;
 }
+
+export function mixRecipeCategories<T extends RecipeSearchData>(recipes: readonly T[]): T[] {
+  const buckets = [...MEAL_CATEGORIES.map(category => recipes.filter(r => recipeCategory(r) === category)),
+    recipes.filter(r => !recipeCategory(r))];
+  const result: T[] = [];
+  for (let i = 0, last = Math.max(...buckets.map(bucket => bucket.length)); i < last; i++) {
+    for (const bucket of buckets) if (i < bucket.length) result.push(bucket[i]);
+  }
+  return result;
+}

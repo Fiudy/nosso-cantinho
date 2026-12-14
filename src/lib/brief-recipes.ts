@@ -1,4 +1,5 @@
-import { houseRecipes } from "./house-recipes";
+import { houseRecipes } from "./house-recipes.ts";
+import { regionalRecipes } from "./regional-recipes.ts";
 import type { MealCategory } from "./recipe-catalog-ui";
 
 export const briefRecipes: { title:string; time:string; tag:string; kcal:number; image:string; description:string; ingredients:string[]; steps:string[]; mealCategory?:MealCategory; prepMinutes?:number; servings?:number }[] = [
@@ -35,4 +36,4 @@ briefRecipes.push(
   },
 );
 
-briefRecipes.push(...houseRecipes);
+briefRecipes.push(...houseRecipes, ...regionalRecipes);

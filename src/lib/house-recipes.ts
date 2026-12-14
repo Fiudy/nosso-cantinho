@@ -13,10 +13,10 @@ export type HouseRecipe = {
   servings: 2;
 };
 
-type Entry = readonly [title: string, minutes: number, description: string, ingredients: string, steps: string];
+export type Entry = readonly [title: string, minutes: number, description: string, ingredients: string, steps: string];
 const art = {'Café da manhã':'cafe',Almoço:'almoco',Jantar:'jantar',Lanche:'lanche',Sobremesa:'sobremesa'} as const;
 
-function collection(tag: HouseCategory, rows: readonly Entry[]): HouseRecipe[] {
+export function collection(tag: HouseCategory, rows: readonly Entry[]): HouseRecipe[] {
   return rows.map(([title, prepMinutes, description, ingredients, steps]) => ({
     title, time: prepMinutes + ' min', tag, kcal: 0, image: 'category:' + art[tag], description,
     ingredients: ingredients.split('|'), steps: steps.split('|'), prepMinutes, servings: 2,
