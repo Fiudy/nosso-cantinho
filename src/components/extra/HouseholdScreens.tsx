@@ -83,7 +83,7 @@ export function CoupleProgress({ account }: {account:Account}) {
   </>;
 }
 
-export function Privacy() {
+export function Privacy({shareDaily = false}: {shareDaily?: boolean}) {
   return <>
     <section className="nc-extra-card">
       <h2><LockKeyhole size={21} /> Somente você</h2>
@@ -96,7 +96,7 @@ export function Privacy() {
     </section>
     <section className="nc-extra-card">
       <h2><UsersRound size={22} /> Depois de aceitar o convite</h2>
-      <p>A lista de compras e os indicadores compartilhados ficam visíveis aos dois perfis conectados. Favoritos e o calendário em rascunho ficam neste navegador.</p>
+      <p>Somente os perfis conectados veem a lista de compras{shareDaily ? ' e o total de água de hoje de cada pessoa' : ' e os indicadores compartilhados'}. Metas, medidas pessoais, horários e histórico de hidratação ficam individuais.</p>
       <Link href="/casal" className="brief-setting">Gerenciar o espaço do casal<ChevronRight /></Link>
     </section>
   </>;

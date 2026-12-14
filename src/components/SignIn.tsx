@@ -85,7 +85,7 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
       </form>
       {feedback && <p className="nc-auth-feedback" role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
       {!useFirebaseBackend && <p className="nc-auth-switch">{createAccount ? 'Já tem conta? ' : 'Ainda não tem conta? '}<Link href={createAccount ? '/login' : '/cadastro'}>{createAccount ? 'Entre aqui' : 'Criar meu acesso'}</Link></p>}
-      <div className="nc-private-note"><LockKeyhole size={19} /><p>Sua hidratação é privada. Vocês só compartilham a lista de compras depois do convite.</p></div>
+      <div className="nc-private-note"><LockKeyhole size={19} /><p>O espaço do casal só aparece para as duas contas conectadas. Seus dados pessoais não ficam públicos.</p></div>
     </div>
   </main>;
 }

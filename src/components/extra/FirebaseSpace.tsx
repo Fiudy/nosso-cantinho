@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, HeartHandshake, Plus, Trash2 } from 'lucide-react';
 import { useSpace } from '@/hooks/useSpace';
+import { coupleWaterEnabled } from '@/components/PartnerWaterCard';
 import { addShopping, changeShopping, createSpace, removeShopping, shoppingCategories, acceptInvite, watchMeals, watchShopping } from '@/lib/backend/household';
 import type { Category, Meal, ShoppingItem } from '@/lib/backend/household';
 import { localDay, weekDays } from '@/lib/calendar';
@@ -31,6 +32,7 @@ export function FirebaseCouple() {
   return <section className="nc-extra-card">
     {space ? <>
       <h2><HeartHandshake size={22}/>{space.partner ? 'Os dois perfis estão conectados' : 'Convide seu par'}</h2>
+      {coupleWaterEnabled && <p>Depois de conectar, vocês veem quanto cada um bebeu hoje. Peso, altura, meta e histórico ficam na conta de cada pessoa.</p>}
       {!space.partner && space.owner===uid && <>
         <p>O convite é de uso único e expira em até 24 horas.</p>
         <label className="nc-extra-form">Código para compartilhar<input value={space.inviteCode} readOnly aria-label="Código para compartilhar" /></label>
@@ -126,6 +128,6 @@ export function FirebaseProgress() {
     <h2><CheckCircle2 size={20}/> Esta semana, em conjunto</h2>
     <Link className="nc-extra-row" href="/planejamento"><b>Refeições planejadas</b><strong>{meals.rows.length}</strong></Link>
     <Link className="nc-extra-row" href="/compras"><b>Itens comprados</b><strong>{shopping.rows.filter(row=>row.checked).length}/{shopping.rows.length}</strong></Link>
-    <p>Os registros de água continuam individuais.</p>
+    <p>{coupleWaterEnabled ? 'O total de água de hoje aparece no Início. Os registros detalhados ficam individuais.' : 'Os registros de água continuam individuais.'}</p>
   </section>;
 }

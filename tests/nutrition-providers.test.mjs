@@ -73,3 +73,17 @@ test('invalid search skips the quota even when keys are set', async (t) => {
   assert.equal((await search('a')).status, 400);
   assert.equal(mock.mock.callCount(), 0);
 });
+
+test('TACO-only browse spends no USDA quota and lists Brazilian foods only', async (t) => {
+  setKeys(t, 'taco-test', 'usda-test');
+  const mock = t.mock.method(globalThis, 'fetch', async (input) => {
+    assert.equal(new URL(input).hostname, 'taco-api-br1.p.rapidapi.com');
+    return Response.json({results:[{id:13,name:'Feijão, carioca, cozido'}]});
+  });
+  const response = await GET(new Request('https://nosso-cantinho.test/api/nutrition/search?q=feij%C3%A3o&source=taco'));
+  assert.equal(response.status,200);
+  const result = await response.json();
+  assert.deepEqual(result.sources.map(({id})=>id),['taco']);
+  assert.deepEqual(result.foods.map(({id})=>id),['taco-13']);
+  assert.equal(mock.mock.callCount(),1);
+});

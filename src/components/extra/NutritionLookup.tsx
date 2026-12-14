@@ -17,6 +17,7 @@ const packaged = [
 
 export function NutritionLookup() {
   const [mode, setMode] = useState<'name' | 'code'>('name');
+  const [source, setSource] = useState<'all' | 'taco'>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fonte') === 'taco' ? 'taco' : 'all');
   const [term, setTerm] = useState('');
   const [foods, setFoods] = useState<Food[]>([]);
   const [message, setMessage] = useState('');
@@ -26,7 +27,11 @@ export function NutritionLookup() {
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const query = term.trim();
+    await runSearch(term);
+  }
+
+  async function runSearch(searchTerm: string) {
+    const query = searchTerm.trim();
     if (mode === 'name' ? query.length < 2 : !/^\d{8,14}$/.test(query)) {
       setMessage(mode === 'name' ? 'Digite pelo menos 2 caracteres.' : 'Informe de 8 a 14 dígitos, sem espaços.');
       return;
@@ -40,7 +45,7 @@ export function NutritionLookup() {
     setMessage('');
 
     try {
-      const endpoint = mode === 'name' ? '/api/nutrition/search?q=' + encodeURIComponent(query) : '/api/products/' + query;
+      const endpoint = mode === 'name' ? '/api/nutrition/search?q=' + encodeURIComponent(query) + '&source=' + source : '/api/products/' + query;
       const response = await fetchFood(endpoint, { signal: controller.signal });
       const result = await response.json();
       if (controller.signal.aborted) return;
@@ -95,6 +100,17 @@ export function NutritionLookup() {
         <button type="button" aria-pressed={mode === 'name'} onClick={() => changeMode('name')}>Por nome</button>
         <button type="button" aria-pressed={mode === 'code'} onClick={() => changeMode('code')}>Código de barras</button>
       </div>
+      {mode === 'name' && <>
+        <div className="brief-pills" aria-label="Fonte dos alimentos">
+          <button type="button" aria-pressed={source === 'all'} onClick={() => { changeMode('name'); setSource('all'); }}>Todas as fontes</button>
+          <button type="button" aria-pressed={source === 'taco'} onClick={() => { changeMode('name'); setSource('taco'); }}>TACO · Brasil</button>
+        </div>
+        {source === 'taco' && <div className="brief-pills" aria-label="Sugestões para consultar na TACO">
+          {['Feijão','Arroz','Banana','Mandioca','Aveia','Frango'].map(food => (
+            <button key={food} type="button" onClick={() => { setTerm(food); void runSearch(food); }}>{food}</button>
+          ))}
+        </div>}
+      </>}
       <form onSubmit={search} className="nc-extra-form">
         <label>{mode === 'name' ? 'Nome do alimento' : 'Número do código de barras'}
           <input value={term} onChange={(event) => setTerm(event.target.value)} type={mode === 'name' ? 'search' : 'text'}

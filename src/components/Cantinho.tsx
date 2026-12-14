@@ -18,6 +18,7 @@ import { SharedShoppingList } from '@/components/SharedShoppingList';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { FirebaseShopping } from '@/components/extra/FirebaseSpace';
 import { FoodPreferences } from '@/components/FoodPreferences';
+import { CoupleWaterSync, PartnerWaterCard, coupleWaterEnabled } from '@/components/PartnerWaterCard';
 import { briefRecipes } from '@/lib/brief-recipes';
 
 const recipes = briefRecipes;
@@ -176,10 +177,11 @@ export function Cantinho({ pathname }: { pathname: string }) {
       <BrandIcon name="water" size={35} /><span><b>Você</b><strong>{waterLabel}{realWater && water > 0 ? <small> / {volume(hydration.goalMl)} L</small> : null}</strong></span>
       {realWater && <><div className="brief-meter"><i style={{ width: Math.min(100, waterPercent) + '%' }} /></div><small className="brief-percent">{waterPercent}%</small></>}
     </button>
-    <div className="brief-water-card"><Avatar person="couple" size={35} /><span><b>Seu par</b><strong className="brief-private">Privado</strong></span><small className="brief-private-caption">Meta individual</small></div>
+    <PartnerWaterCard day={hydration.day} avatar={<Avatar person="couple" size={35} />} />
   </div>;
   const titlebar = (title: string, icon: BrandIconName, trailing?: React.ReactNode) => <header className="brief-top nc-top"><Link aria-label="Voltar ao início" href="/"><Art name="app-icon" width={34} height={34} /></Link><h1><BrandIcon name={icon} size={27} />{title}</h1><div className="brief-top-action">{trailing}</div></header>;
   return <main className="app-shell brief-shell nc-shell" id="conteudo">
+    {coupleWaterEnabled && <CoupleWaterSync day={hydration.day} />}
     <aside className="desktop-rail"><Link href="/" className="brand"><Art name="app-icon" width={45} height={45} /><span>Nosso<br />Cantinho</span></Link><Navigation active={tab} desktop /><div className="nc-rail-note"><Art name="couple" width={132} height={100} /><p>Vida saudável a dois</p></div></aside>
     <section className="phone-content brief-content">
       {extraPage && <ExtraScreen key={extraPage} path={extraPage} hydration={hydration} />}
@@ -187,8 +189,15 @@ export function Cantinho({ pathname }: { pathname: string }) {
         <header className="nc-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
         <div className="brief-body">
           <section><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
-          <section><button className="brief-section-title rose" onClick={() => go('recipes')}><Heart /><h2>Sugestão do nosso catálogo</h2><ChevronRight /></button>
-            <button className="brief-feature" onClick={() => viewRecipe(recipes[0])}><Image src={recipes[0].image} alt="" width={172} height={138} priority /><span><b>{recipes[0].title}</b><small><Clock3 size={14} /> {recipes[0].time}</small><small className="brief-good"><Leaf size={14} /> Equilibrada</small></span><ChevronRight size={19} /></button>
+          <section className="nc-catalog" aria-labelledby="catalog-title">
+            <Link className="brief-section-title rose" href="/receitas"><BrandIcon name="recipes" size={26} /><h2 id="catalog-title">Do nosso catálogo</h2><ChevronRight /></Link>
+            <div className="nc-catalog-grid">{recipes.map(recipe => (
+              <Link className="nc-catalog-card" href={'/receitas/' + recipeSlug(recipe.title)} key={recipe.title}>
+                <Image src={recipe.image} alt="" width={320} height={240} sizes="(max-width: 799px) 45vw, 22vw" />
+                <span><strong>{recipe.title}</strong><small>{recipe.time} · {recipe.tag}</small></span>
+              </Link>
+            ))}</div>
+            <Link href="/alimentos?fonte=taco" className="nc-taco-link"><BrandIcon name="habits" size={24} />Explorar alimentos brasileiros na TACO<ChevronRight size={17} /></Link>
           </section>
           <section><Link className="brief-section-title" href="/agua/historico"><ChartNoAxesColumnIncreasing /><h2>Seu progresso de água</h2><ChevronRight /></Link>
             <button className="brief-summary" onClick={() => go('water')}><span className="brief-leaf"><Leaf size={23} /></span><span><b>Sua meta de água</b>{realWater && <span className="brief-meter"><i style={{ width: Math.min(100, waterPercent) + '%' }} /></span>}</span><strong>{realWater ? waterPercent + '%' : waterLabel}</strong></button>
