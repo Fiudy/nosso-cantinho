@@ -1,0 +1,66 @@
+/* Nutrition: one clear form, supporting catalog filters, then the comparison list. */
+.nc-shell .nc-nutrition-page{max-width:790px;gap:18px}
+.nc-nutrition-page .nc-extra-hero{position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1fr) minmax(76px,34%);min-height:154px;padding:clamp(15px,4vw,28px);border-radius:22px;background:radial-gradient(ellipse at 85% 65%,#f6c7ac 0%,transparent 55%),#f8e1d2}
+.nc-nutrition-page .nc-extra-hero::after{content:"";position:absolute;z-index:-1;right:-26px;bottom:-51px;width:210px;aspect-ratio:1;border:1px solid #a45a4160;border-radius:50%;box-shadow:0 0 0 12px #f9ead459,0 0 0 13px #a45a4133;pointer-events:none}
+.nc-nutrition-page .nc-extra-hero h2{max-width:18ch;text-wrap:pretty;font-size:clamp(21px,5.4vw,34px);letter-spacing:-.025em}
+.nc-nutrition-page .nc-extra-hero .nc-eyebrow{font-size:11px;letter-spacing:.12em}
+.nc-nutrition-page .nc-extra-hero img{max-width:180px;border-radius:18px}
+.nc-nutrition-search.nc-extra-card{gap:17px;padding:clamp(12px,3.5vw,24px);background:#fffcf7;border-radius:20px;box-shadow:0 9px 28px #6738210b}
+.nc-nutrition-modes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px;background:#f4e8df;border-radius:14px}
+.nc-nutrition-modes button{min-height:46px;padding:6px;border:1px solid transparent;border-radius:10px;background:transparent;color:#563628;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;line-height:1.2}
+.nc-nutrition-modes svg{flex:none}
+.nc-nutrition-modes button[aria-pressed=true]{background:#fffdf9;color:#74143a;border-color:#ddbcaa;box-shadow:0 2px 5px #33190e12}
+.nc-nutrition-search .nutrition-filters{display:grid;gap:9px;padding-top:13px;border-top:1px solid #edd9cb}
+.nc-nutrition-search .nutrition-filters>p{font-size:13px;color:#665146}
+.nc-nutrition-search .nutrition-sources button,.nc-nutrition-search .nutrition-chips button{min-height:44px;font-size:13px}
+.nc-nutrition-search .nutrition-chips button{flex:0 1 auto;padding-inline:13px;color:#3d562e;background:#f4f5e9;border-color:#d6dfc9}
+.nc-nutrition-search .nutrition-chips button:is(:hover,:focus-visible){background:#e4ecd9}
+.nc-nutrition-search .nc-primary{min-height:49px;font-size:15px;border-radius:13px}
+.nc-nutrition-search .nutrition-status{margin:0;border-radius:12px;padding:10px 12px;background:#f7ecdd;color:#563628}
+.nc-nutrition-results.nc-extra-card{gap:4px;padding:0;border:0;background:transparent}
+.nc-nutrition-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 9px}
+.nc-nutrition-heading small{font-size:12px;color:#665146}
+.nc-nutrition-results .nc-food-result{min-width:0;padding:0 13px;border-radius:15px;background:#fffdf8}
+.nc-nutrition-results .nc-food-result[open]{background:#fbefe4;border-color:#c9a391}
+.nc-nutrition-results .nc-food-result summary{display:grid;grid-template-columns:28px minmax(0,1fr) 18px;align-items:center;gap:10px;padding:12px 0;min-height:63px;list-style:none}
+.nc-nutrition-results summary::-webkit-details-marker{display:none}
+.nc-nutrition-results summary::marker{content:""}
+.nc-nutrition-results summary .food-emblem{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#e9eddd;color:#415938}
+.nc-nutrition-results summary .food-caret{color:#6b3143;transition:transform .18s}
+.nc-nutrition-results [open] .food-caret{transform:rotate(180deg)}
+.nc-nutrition-results summary strong{display:block;font-size:15px;overflow-wrap:anywhere}
+.nc-nutrition-results summary small{font-size:12px;color:#665146}
+.nc-nutrition-results .nutrition-basis{padding-top:10px;border-top:1px solid #dfc3b4}
+.nc-nutrition-results dl{margin-bottom:12px}
+.nc-nutrition-page :is(button,input,select,summary):focus-visible{outline:2px solid #721038;outline-offset:2px}
+@media(min-width:570px){.nc-nutrition-results .nc-extra-rows{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:350px){.nc-nutrition-modes button{font-size:12px}.nc-nutrition-modes svg{width:15px}.nc-nutrition-heading small{display:none}}
+
+/* Kiss: complete figures, no modal/focus trap and no external animation runtime. */
+.water-kiss-layer{display:grid;place-items:center;position:fixed;inset:0;z-index:30;pointer-events:none;padding:16px;background:#54293724;animation:kiss-veil var(--kiss-duration) linear both;--kiss-duration:1550ms}
+.water-kiss-layer[data-kind=goal]{--kiss-duration:2500ms;background:#54293743}
+.water-kiss-card{width:min(100%,310px,60dvh);padding:14px 12px 16px;border:1px solid #d69d85;border-radius:26px;background:#fff3e9;color:#761638;text-align:center;box-shadow:0 18px 60px #5d233b42;animation:kiss-card var(--kiss-duration) cubic-bezier(.2,.75,.25,1) both}
+.water-kiss-kicker{margin:0;font-size:10px;letter-spacing:.17em;font-weight:900}
+.water-kiss-scene{display:block;width:100%;height:auto;overflow:visible}
+.water-kiss-card strong{display:block;font-size:clamp(18px,6vw,27px);font-weight:950;line-height:1.1;text-wrap:balance}
+.water-kiss-card span{display:block;font-size:14px;font-weight:750;margin-top:4px;color:#654136}
+.water-kiss-scene .kiss-her,.water-kiss-scene .kiss-him{transform-box:fill-box;transform-origin:center bottom;animation:kiss-step var(--kiss-duration) cubic-bezier(.25,.75,.3,1) both}
+.kiss-her{--away:-15px;--near:7px}.kiss-him{--away:15px;--near:-8px}
+.kiss-her-face,.kiss-his-face{transform-box:fill-box;transform-origin:50% 85%;animation:kiss-lean var(--kiss-duration) ease-in-out both}
+.kiss-her-face{--bend:6deg}.kiss-his-face{--bend:-6deg}
+.kiss-heart,.kiss-sparks{transform-box:fill-box;transform-origin:center;animation:kiss-pop var(--kiss-duration) ease-out both}
+.kiss-sparks{opacity:0}.water-kiss-layer:not([data-kind=goal]) .kiss-sparks{display:none}
+.water-live:empty{display:none}
+@keyframes kiss-veil{0%,100%{opacity:0}12%,84%{opacity:1}}
+@keyframes kiss-card{0%{transform:translateY(10px) scale(.93)}18%,82%{transform:none}100%{transform:translateY(-5px) scale(.99)}}
+@keyframes kiss-step{0%,14%,100%{transform:translateX(var(--away))}37%,72%{transform:translateX(var(--near))}}
+@keyframes kiss-lean{0%,17%,100%{transform:none}42%,69%{transform:rotate(var(--bend))}}
+@keyframes kiss-pop{0%,31%{opacity:0;transform:translateY(7px) scale(.4)}49%{opacity:1;transform:scale(1.12)}62%,81%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){
+  .water-kiss-layer,.water-kiss-card,.water-kiss-scene *{animation:none!important}
+  .kiss-sparks{display:none}
+  .kiss-her,.kiss-him{transform:translateX(var(--near))}
+  .kiss-her-face,.kiss-his-face{transform:rotate(var(--bend))}
+}
+
+.water-action-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

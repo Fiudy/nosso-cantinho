@@ -27,7 +27,7 @@ function readEntries(): Entry[] {
   }
 }
 
-export function WeeklyPlan() {
+export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
   const [today, setToday] = useState<Date>();
   const [offset, setOffset] = useState(0);
   const [day, setDay] = useState('');
@@ -61,7 +61,7 @@ export function WeeklyPlan() {
     if (saving || household.loading) return;
     if (!sharedId) {
       const next=entries.filter(item=>item.day!==entry.day||item.slot!==entry.slot);
-      commit(remove ? next : [...next,entry],remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`);
+      commit(remove ? next : [...next,entry],remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`, !remove);
       return;
     }
     setSaving(true);
@@ -69,15 +69,17 @@ export function WeeklyPlan() {
       if (remove) await deleteMeal(sharedId,entry.day,codeFor(entry.slot));
       else await saveMeal(sharedId,{day:entry.day,slot:codeFor(entry.slot),recipe:entry.recipe});
       setMessage(remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`);
+      if (!remove) onCelebrate(`${entry.slot} planejado.`);
     } catch {setMessage('Não foi possível salvar a refeição. Tente novamente.');}
     finally {setSaving(false);}
   }
 
-  function commit(updated: Entry[], feedback: string) {
+  function commit(updated: Entry[], feedback: string, celebrate: boolean) {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(updated));
       setEntries(updated);
       setMessage(feedback);
+      if (celebrate) onCelebrate(feedback);
     } catch {
       setMessage('Não foi possível salvar neste navegador. Tente novamente.');
     }

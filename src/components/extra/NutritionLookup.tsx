@@ -3,7 +3,7 @@ import { fetchFood } from '@/lib/backend/food-client';
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Barcode, Search } from 'lucide-react';
+import { Barcode, ChevronDown, Leaf, Search } from 'lucide-react';
 
 type LookupSource = { label: string; status: 'ok' | 'unavailable' | 'not-configured' };
 type Nutrient = { name: string; value: number | null; unit: string | null };
@@ -114,24 +114,17 @@ export function NutritionLookup() {
   }
 
   return <>
-    <section className="nc-extra-card">
-      <div className="brief-pills" aria-label="Tipo de busca">
-        <button type="button" aria-pressed={mode === 'name'} onClick={() => changeMode('name')}>Por nome</button>
-        <button type="button" aria-pressed={mode === 'code'} onClick={() => changeMode('code')}>Código de barras</button>
+    <section className="nc-extra-card nc-nutrition-search" aria-label="Consultar alimentos">
+      <div className="nc-nutrition-modes" role="group" aria-label="Tipo de busca">
+        <button type="button" aria-pressed={mode === 'name'} onClick={() => { if (mode !== 'name') changeMode('name'); }}><Search size={17} aria-hidden="true" /> Por nome</button>
+        <button type="button" aria-pressed={mode === 'code'} onClick={() => { if (mode !== 'code') changeMode('code'); }}><Barcode size={18} aria-hidden="true" /> Código de barras</button>
       </div>
-      {mode === 'name' && <>
-        <div className="brief-pills" aria-label="Fonte dos alimentos">
-          <button type="button" aria-pressed={source === 'all'} onClick={() => { changeMode('name'); setSource('all'); }}>Todas as fontes</button>
-          <button type="button" aria-pressed={source === 'taco'} onClick={() => { changeMode('name'); setSource('taco'); }}>TACO · Brasil</button>
-        </div>
-        {source === 'taco' && catalogTotal !== undefined && <p className="nc-extra-note">{catalogTotal} alimentos da TACO · NEPA/UNICAMP</p>}
-        {source === 'taco' && <div className="brief-pills" aria-label="Sugestões para consultar na TACO">
-          {['Feijão','Arroz','Banana','Mandioca','Aveia','Frango'].map(food => (
-            <button key={food} type="button" onClick={() => { setTerm(food); void runSearch(food); }}>{food}</button>
-          ))}
-        </div>}
-      </>}
       <form onSubmit={search} className="nc-extra-form">
+        <label>{mode === 'name' ? category && source === 'taco' ? 'Nome do alimento (opcional)' : 'Nome do alimento' : 'Número do código de barras'}
+          <input value={term} onChange={(event) => setTerm(event.target.value)} type={mode === 'name' ? 'search' : 'text'}
+            inputMode={mode === 'code' ? 'numeric' : undefined} placeholder={mode === 'name' ? 'Ex.: banana ou feijão' : 'Ex.: 7891234567890'}
+            minLength={mode === 'name' ? category && source === 'taco' ? undefined : 2 : 8} maxLength={mode === 'name' ? 80 : 14} required={!category || source !== 'taco' || mode === 'code'} />
+        </label>
         {mode === 'name' && source === 'taco' && categories.length > 0 &&
           <label>Categoria
             <select value={category} onChange={event => setCategory(event.target.value)}>
@@ -140,23 +133,30 @@ export function NutritionLookup() {
             </select>
           </label>}
 
-        <label>{mode === 'name' ? category && source === 'taco' ? 'Nome do alimento (opcional)' : 'Nome do alimento' : 'Número do código de barras'}
-          <input value={term} onChange={(event) => setTerm(event.target.value)} type={mode === 'name' ? 'search' : 'text'}
-            inputMode={mode === 'code' ? 'numeric' : undefined} placeholder={mode === 'name' ? 'Ex.: banana ou feijão' : 'Ex.: 7891234567890'}
-            minLength={mode === 'name' ? category && source === 'taco' ? undefined : 2 : 8} maxLength={mode === 'name' ? 80 : 14} required={!category || source !== 'taco' || mode === 'code'} />
-        </label>
         <button type="submit" className="nc-primary" disabled={pending}>{mode === 'name' ? <Search size={19} /> : <Barcode size={21} />}{pending ? 'Buscando…' : 'Consultar alimento'}</button>
       </form>
-      {message && <p className="nc-extra-note" role="status">{message}</p>}
+      {mode === 'name' && <div className="nutrition-filters">
+        <div className="brief-pills nutrition-sources" role="group" aria-label="Fonte dos alimentos">
+          <button type="button" aria-pressed={source === 'all'} onClick={() => { if (source !== 'all') { changeMode('name'); setSource('all'); setTerm(term); } }}>Todas as fontes</button>
+          <button type="button" aria-pressed={source === 'taco'} onClick={() => { if (source !== 'taco') { changeMode('name'); setSource('taco'); setTerm(term); } }}>TACO · Brasil</button>
+        </div>
+        {source === 'taco' && catalogTotal !== undefined && <p>{catalogTotal} alimentos · NEPA/UNICAMP</p>}
+        {source === 'taco' && <div className="brief-pills nutrition-chips" role="group" aria-label="Sugestões para consultar na TACO">
+          {['Feijão','Arroz','Banana','Mandioca','Aveia','Frango'].map(food => (
+            <button key={food} disabled={pending} type="button" onClick={() => { setTerm(food); void runSearch(food); }}>{food}</button>
+          ))}
+        </div>}
+      </div>}
+      {message && <p className="nc-extra-note nutrition-status" role="status">{message}</p>}
     </section>
-    {foods.length > 0 && <section className="nc-extra-card">
-      <h2>{foods.length === 1 ? 'Resultado da consulta' : `${foods.length} alimentos encontrados`}</h2>
+    {foods.length > 0 && <section className="nc-extra-card nc-nutrition-results" aria-labelledby="nutrition-results-title">
+      <div className="nc-nutrition-heading"><h2 id="nutrition-results-title" aria-live="polite">{foods.length === 1 ? '1 alimento encontrado' : `${foods.length} alimentos encontrados`}</h2><small>Toque para ver os nutrientes</small></div>
       <div className="nc-extra-rows">
         {foods.map((food) => {
           const nutrients = (food.nutrients ?? []).filter((item) => typeof item.value === 'number' && Number.isFinite(item.value)).slice(0, 24);
           return <details key={food.id} className="nc-food-result" open={foods.length === 1}>
-            <summary><strong>{food.name}</strong><small>{food.brand ? food.brand + ' · ' : ''}{food.source}</small></summary>
-            {food.basis && <p className="nc-extra-note">{food.basis}</p>}
+            <summary><span className="food-emblem" aria-hidden="true"><Leaf size={15} /></span><span><strong>{food.name}</strong><small>{food.brand ? food.brand + ' · ' : ''}{food.source}</small></span><ChevronDown className="food-caret" size={18} aria-hidden="true" /></summary>
+            {food.basis && <p className="nc-extra-note nutrition-basis">{food.basis}</p>}
             {nutrients.length ? <dl>{nutrients.map((item,index) => <div key={item.name + index}><dt>{item.name}</dt><dd>{label.format(item.value!)} {item.unit}</dd></div>)}</dl> : <p className="nc-extra-note">O catálogo não trouxe valores para este item.</p>}
           </details>;
         })}

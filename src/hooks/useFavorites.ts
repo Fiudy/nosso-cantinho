@@ -32,7 +32,7 @@ export function useFavorites(uid:string|null, active:boolean) {
   const toggle = async (id:string, title:string) => {
     if (!useFirebaseBackend) {
       const next = legacy.includes(title) ? legacy.filter(entry => entry !== title) : [...legacy,title];
-      try { localStorage.setItem(legacyKey, JSON.stringify(next)); setLegacy(next); } catch {}
+      try { localStorage.setItem(legacyKey, JSON.stringify(next)); setLegacy(next); return next.includes(title) ? 'added' : 'removed'; } catch {}
       return;
     }
     if (!uid || !scoped || scoped.error || lock.current) return;
@@ -42,6 +42,7 @@ export function useFavorites(uid:string|null, active:boolean) {
     try {
       await storeFavorite(uid,id,next);
       setRemote(previous => previous?.uid !== uid ? previous : {uid, ids:next ? [...new Set([...previous.ids,id])] : previous.ids.filter(value => value !== id)});
+      return next ? 'added' : 'removed';
     } catch {
       setRemote(previous => previous?.uid !== uid ? previous : {...previous,error:'Não foi possível atualizar seus favoritos. Tente novamente.'});
     } finally { lock.current = false; setSaving(false); }

@@ -16,7 +16,7 @@ import type { BrandIconName } from '@/components/BrandIcon';
 
 const intro: Record<ExtraPage,{title:string; kicker:string; summary:string; illustration:string; back:string; icon:BrandIconName}> = {
   '/planejamento': {title:'Planejamento semanal', kicker:'À MESA', summary:'Escolham o almoço e o jantar da semana, um dia de cada vez.', illustration:'planning', back:'/receitas', icon:'recipes'},
-  '/alimentos': {title:'Alimentos e nutrição', kicker:'ESCOLHAS DO DIA', summary:'Consulte um ingrediente ou confira um produto pelo código de barras.', illustration:'cooking', back:'/receitas', icon:'habits'},
+  '/alimentos': {title:'Alimentos e nutrição', kicker:'DA FEIRA À MESA', summary:'Conheça melhor o que vai no prato', illustration:'cooking', back:'/receitas', icon:'habits'},
   '/agua/historico': {title:'Histórico de água', kicker:'UM COPO DE CADA VEZ', summary:'Veja os copos que você registrou. Esses dados são seus.', illustration:'drinking', back:'/agua', icon:'water'},
   '/agua/meta': {title:'Meta de hidratação', kicker:'NO SEU RITMO', summary:'Defina quanto você quer acompanhar por dia, sem pressão.', illustration:'bottle', back:'/agua', icon:'water'},
   '/casal': {title:'Nosso espaço', kicker:'VIDA A DOIS', summary:'Um convite conecta as contas. Cada pessoa continua com seu próprio acesso.', illustration:'couple', back:'/perfil', icon:'heart'},
@@ -26,22 +26,22 @@ const intro: Record<ExtraPage,{title:string; kicker:string; summary:string; illu
   '/dispositivos': {title:'Dispositivos', kicker:'LEMBRETES', summary:'Veja onde seus avisos estão ativos e configure este aparelho.', illustration:'couple-water', back:'/notificacoes', icon:'bell'},
 };
 
-export function ExtraScreen({path, hydration}: {path: ExtraPage; hydration:ReturnType<typeof useHydration>}) {
+export function ExtraScreen({path, hydration, onCelebrate}: {path: ExtraPage; hydration:ReturnType<typeof useHydration>; onCelebrate:(detail:string)=>void}) {
   const info = intro[path];
   return <>
     <header className="brief-top nc-top nc-extra-top">
       <Link href={info.back} aria-label="Voltar"><ArrowLeft size={22} /></Link>
       <h1><BrandIcon name={info.icon} />{info.title}</h1><span />
     </header>
-    <div className="brief-body nc-extra-body">
+    <div className={`brief-body nc-extra-body${path === '/alimentos' ? ' nc-nutrition-page' : ''}`}>
       <div className="nc-extra-hero">
         <div><p className="nc-eyebrow">{info.kicker}</p><h2>{info.summary}</h2></div>
         <Image src={`/assets/brief/${info.illustration}.webp`} width={152} height={120} alt="" />
       </div>
-      {path === '/planejamento' && <WeeklyPlan />}
+      {path === '/planejamento' && <WeeklyPlan onCelebrate={onCelebrate} />}
       {path === '/alimentos' && <NutritionLookup />}
       {path === '/agua/historico' && <History hydration={hydration} />}
-      {path === '/agua/meta' && <Goal hydration={hydration} />}
+      {path === '/agua/meta' && <Goal hydration={hydration} onCelebrate={onCelebrate} />}
       {path === '/casal' && (useFirebaseBackend ? <FirebaseCouple /> : <Couple account={hydration} />)}
       {path === '/casal/progresso' && (useFirebaseBackend ? <FirebaseProgress /> : <CoupleProgress account={hydration} />)}
       {path === '/seguranca' && <AccountPassword uid={hydration.userId} />}
