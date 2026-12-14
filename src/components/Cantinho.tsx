@@ -19,7 +19,7 @@ import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { FirebaseShopping } from '@/components/extra/FirebaseSpace';
 import { FoodPreferences } from '@/components/FoodPreferences';
 import { CoupleWaterSync, PartnerWaterCard, coupleWaterEnabled } from '@/components/PartnerWaterCard';
-import { WaterCelebration } from '@/components/WaterCelebration';
+import { COUPLE_SPRITE_URL, WaterCelebration } from '@/components/WaterCelebration';
 import { waterCelebration } from '@/lib/water-celebration';
 import { startOfHydrationDay } from '@/lib/calendar';
 import { briefRecipes } from '@/lib/brief-recipes';
@@ -76,6 +76,11 @@ export function Cantinho({ pathname }: { pathname: string }) {
   const reactionId = useRef(0);
   const [reaction, setReaction] = useState<{id:number; uid:string; path:string; kind:'glass'|'goal'|'action'; detail:string} | null>(null);
   const clearReaction = useCallback(() => setReaction(null), []);
+  useEffect(() => {
+    if (!hydration.userId) return;
+    const sprites = new window.Image();
+    sprites.src = COUPLE_SPRITE_URL;
+  }, [hydration.userId]);
   useEffect(() => { clearReaction(); }, [pathname, hydration.userId, clearReaction]);
   const celebrateAction = (detail: string) => {
     if (!hydration.userId) return;
