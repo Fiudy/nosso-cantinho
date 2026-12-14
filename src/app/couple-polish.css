@@ -36,31 +36,56 @@
 @media(min-width:570px){.nc-nutrition-results .nc-extra-rows{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 @media(max-width:350px){.nc-nutrition-modes button{font-size:12px}.nc-nutrition-modes svg{width:15px}.nc-nutrition-heading small{display:none}}
 
-/* Kiss: complete figures, no modal/focus trap and no external animation runtime. */
-.water-kiss-layer{display:grid;place-items:center;position:fixed;inset:0;z-index:30;pointer-events:none;padding:16px;background:#54293724;animation:kiss-veil var(--kiss-duration) linear both;--kiss-duration:1550ms}
-.water-kiss-layer[data-kind=goal]{--kiss-duration:2500ms;background:#54293743}
-.water-kiss-card{width:min(100%,310px,60dvh);padding:14px 12px 16px;border:1px solid #d69d85;border-radius:26px;background:#fff3e9;color:#761638;text-align:center;box-shadow:0 18px 60px #5d233b42;animation:kiss-card var(--kiss-duration) cubic-bezier(.2,.75,.25,1) both}
-.water-kiss-kicker{margin:0;font-size:10px;letter-spacing:.17em;font-weight:900}
-.water-kiss-scene{display:block;width:100%;height:auto;overflow:visible}
-.water-kiss-card strong{display:block;font-size:clamp(18px,6vw,27px);font-weight:950;line-height:1.1;text-wrap:balance}
-.water-kiss-card span{display:block;font-size:14px;font-weight:750;margin-top:4px;color:#654136}
-.water-kiss-scene .kiss-her,.water-kiss-scene .kiss-him{transform-box:fill-box;transform-origin:center bottom;animation:kiss-step var(--kiss-duration) cubic-bezier(.25,.75,.3,1) both}
-.kiss-her{--away:-15px;--near:7px}.kiss-him{--away:15px;--near:-8px}
-.kiss-her-face,.kiss-his-face{transform-box:fill-box;transform-origin:50% 85%;animation:kiss-lean var(--kiss-duration) ease-in-out both}
-.kiss-her-face{--bend:6deg}.kiss-his-face{--bend:-6deg}
-.kiss-heart,.kiss-sparks{transform-box:fill-box;transform-origin:center;animation:kiss-pop var(--kiss-duration) ease-out both}
-.kiss-sparks{opacity:0}.water-kiss-layer:not([data-kind=goal]) .kiss-sparks{display:none}
+/* Frame-by-frame pixel sprites from the Nosso Cantinho character artwork. */
+.couple-pixel-layer{
+  position:fixed;inset:0;z-index:30;display:grid;place-items:center;overflow:hidden;pointer-events:none;
+  --sprite-size:min(77vw,43vh,274px);--bloom:#ffe9d6;--bloom-outer:#ef9f9357;
+  background:#361f2b21;animation:couple-veil var(--celebration-duration) linear both;
+}
+.couple-pixel-layer[data-kind=glass]{--bloom:#eaf3f1;--bloom-outer:#b3dce66e}
+.couple-pixel-layer[data-kind=goal]{--bloom:#fff0c4;--bloom-outer:#efa16680;background:#361f2b47}
+.couple-pixel-stage{
+  isolation:isolate;position:relative;display:grid;justify-items:center;
+  transform:translateY(-3svh);width:var(--sprite-size);padding-bottom:10px;
+  animation:couple-in var(--celebration-duration) cubic-bezier(.2,.75,.25,1) both;
+}
+.couple-pixel-glow{
+  position:absolute;z-index:-1;width:170%;aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,var(--bloom) 0 47%,var(--bloom-outer) 69%,transparent 100%);
+}
+.couple-pixel-ground{position:absolute;top:calc(var(--sprite-size)*.914);width:62%;height:calc(var(--sprite-size)*.065);border-radius:50%;background:#75425557;filter:blur(4px)}
+.couple-pixel-avatar{
+  width:100%;aspect-ratio:1;background-image:url('/assets/sprites/couple-poses.webp');background-size:300% 300%;
+  background-position:var(--atlas-position);background-repeat:no-repeat;image-rendering:pixelated;
+  filter:drop-shadow(0 9px 12px #55202925);
+}
+.couple-pixel-caption{
+  position:relative;margin-top:1px;padding:9px 17px 8px;text-align:center;color:#63152f;
+  background:#fff9f1;border-radius:15px 15px 18px 18px;box-shadow:0 9px 24px #55202933;
+  border:1px solid #f1cebb;max-width:100%;
+}
+.couple-pixel-caption strong,.couple-pixel-caption span{display:block}
+.couple-pixel-caption strong{font-size:clamp(17px,5vw,23px);font-weight:950;line-height:1.1;text-wrap:balance}
+.couple-pixel-caption span{font-size:13px;font-weight:750;line-height:1.25;margin-top:3px;color:#693d48}
+.couple-pixel-effects{position:absolute;inset:0 0 auto;width:100%;aspect-ratio:1;opacity:0}
+.couple-pixel-effects[data-impact=true]{opacity:1}
+.couple-pixel-heart{position:absolute;top:1%;left:calc(50% - 15px);width:30px;height:28px}
+.couple-pixel-effects[data-impact=true] .couple-pixel-heart{animation:couple-heart 700ms steps(7) both}
+.couple-pixel-effects i{
+  position:absolute;width:7px;height:7px;background:var(--tone);
+  clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%);
+}
+.couple-pixel-effects[data-impact=true] i{animation:couple-twinkle 680ms steps(7) var(--delay) both}
+.couple-pixel-layer[data-kind=goal] .couple-pixel-effects i{width:12px;height:12px}
+@keyframes couple-veil{0%,100%{opacity:0}9%,91%{opacity:1}}
+@keyframes couple-in{0%{transform:translateY(3svh) scale(.94)}14%,84%{transform:translateY(-3svh) scale(1)}100%{transform:translateY(-5svh) scale(.98)}}
+@keyframes couple-heart{0%{opacity:0;transform:translateY(12px) scale(.38)}48%{opacity:1;transform:translateY(-7px) scale(1.12)}81%,100%{opacity:1;transform:translateY(-12px) scale(1)}}
+@keyframes couple-twinkle{0%{opacity:0;transform:translate(0,0) scale(.5)}35%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.6)}}
 .water-live:empty{display:none}
-@keyframes kiss-veil{0%,100%{opacity:0}12%,84%{opacity:1}}
-@keyframes kiss-card{0%{transform:translateY(10px) scale(.93)}18%,82%{transform:none}100%{transform:translateY(-5px) scale(.99)}}
-@keyframes kiss-step{0%,14%,100%{transform:translateX(var(--away))}37%,72%{transform:translateX(var(--near))}}
-@keyframes kiss-lean{0%,17%,100%{transform:none}42%,69%{transform:rotate(var(--bend))}}
-@keyframes kiss-pop{0%,31%{opacity:0;transform:translateY(7px) scale(.4)}49%{opacity:1;transform:scale(1.12)}62%,81%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){
-  .water-kiss-layer,.water-kiss-card,.water-kiss-scene *{animation:none!important}
-  .kiss-sparks{display:none}
-  .kiss-her,.kiss-him{transform:translateX(var(--near))}
-  .kiss-her-face,.kiss-his-face{transform:rotate(var(--bend))}
+  .couple-pixel-layer,.couple-pixel-stage{animation:none!important}
+  .couple-pixel-effects{display:none}
+  .couple-pixel-avatar{background-position:0 50%}
 }
 
 .water-action-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
