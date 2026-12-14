@@ -30,30 +30,45 @@ export function WaterCelebration({kind, detail, onFinish}: {
   kind: CelebrationKind; detail: string; onFinish: () => void;
 }) {
   const timeline = useMemo(() => coupleTimeline(kind), [kind]);
-  const [pose, setPose] = useState(() => coupleFrameAt(timeline, 0));
-  const total = timeline.reduce((duration, frame) => duration + frame.duration, 0);
+  const [frame, setFrame] = useState({pose:coupleFrameAt(timeline, 0), last:false, duration:0});
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const start = performance.now();
-    const boundaries = timeline.map((frame, index) => timeline.slice(0,index).reduce((end,current) => end + current.duration, frame.duration));
+    let index = 0;
+    let timeout: number;
+
     function paint() {
-      setPose(coupleFrameAt(timeline, Math.min(total-1,performance.now()-start), media.matches));
+      const current = timeline[index];
+      setFrame({
+        pose: media.matches ? 'embrace' : current.pose,
+        last: index === timeline.length - 1,
+        duration: current.duration,
+      });
     }
-    paint();
+
+    // Serialize frames: nested timers cannot all fire in a batch and skip the kiss
+    // when the browser pauses the main thread briefly.
+    function play() {
+      paint();
+      timeout = window.setTimeout(() => {
+        index += 1;
+        if (index === timeline.length) onFinish();
+        else play();
+      }, timeline[index].duration);
+    }
     media.addEventListener('change',paint);
-    const timeouts = boundaries.slice(0,-1).map((ms) => window.setTimeout(paint, ms + 4));
-    timeouts.push(window.setTimeout(onFinish, total));
+    play();
     return () => {
       media.removeEventListener('change', paint);
-      for (const timeout of timeouts) window.clearTimeout(timeout);
+      window.clearTimeout(timeout);
     };
-  }, [timeline, total, onFinish]);
+  }, [timeline, onFinish]);
 
+  const {pose, last, duration} = frame;
   if (!pose) return null;
   const cell = COUPLE_POSES.indexOf(pose);
   const isKiss = ['kiss','embrace','hug','bow'].includes(pose);
-  return createPortal(<div className="couple-pixel-layer" data-kind={kind} aria-hidden="true" style={{'--celebration-duration':total+'ms'} as CSSProperties}>
+  return createPortal(<div className="couple-pixel-layer" data-kind={kind} data-leaving={last} aria-hidden="true" style={{'--fade-delay':Math.max(0,duration-160)+'ms'} as CSSProperties}>
     <div className="couple-pixel-stage">
       <div className="couple-pixel-glow" />
       <span className="couple-pixel-ground" />

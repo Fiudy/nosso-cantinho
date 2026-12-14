@@ -40,14 +40,15 @@
 .couple-pixel-layer{
   position:fixed;inset:0;z-index:30;display:grid;place-items:center;overflow:hidden;pointer-events:none;
   --sprite-size:min(77vw,43vh,274px);--bloom:#ffe9d6;--bloom-outer:#ef9f9357;
-  background:#361f2b21;animation:couple-veil var(--celebration-duration) linear both;
+  background:#361f2b21;animation:couple-enter .18s ease-out both;
 }
+.couple-pixel-layer[data-leaving=true]{animation:couple-exit .16s ease-in var(--fade-delay) both}
 .couple-pixel-layer[data-kind=glass]{--bloom:#eaf3f1;--bloom-outer:#b3dce66e}
 .couple-pixel-layer[data-kind=goal]{--bloom:#fff0c4;--bloom-outer:#efa16680;background:#361f2b47}
 .couple-pixel-stage{
   isolation:isolate;position:relative;display:grid;justify-items:center;
   transform:translateY(-3svh);width:var(--sprite-size);padding-bottom:10px;
-  animation:couple-in var(--celebration-duration) cubic-bezier(.2,.75,.25,1) both;
+  animation:couple-in .26s cubic-bezier(.2,.75,.25,1) both;
 }
 .couple-pixel-glow{
   position:absolute;z-index:-1;width:170%;aspect-ratio:1;left:50%;top:45%;transform:translate(-50%,-50%);
@@ -77,8 +78,9 @@
 }
 .couple-pixel-effects[data-impact=true] i{animation:couple-twinkle 680ms steps(7) var(--delay) both}
 .couple-pixel-layer[data-kind=goal] .couple-pixel-effects i{width:12px;height:12px}
-@keyframes couple-veil{0%,100%{opacity:0}9%,91%{opacity:1}}
-@keyframes couple-in{0%{transform:translateY(3svh) scale(.94)}14%,84%{transform:translateY(-3svh) scale(1)}100%{transform:translateY(-5svh) scale(.98)}}
+@keyframes couple-enter{from{opacity:0}to{opacity:1}}
+@keyframes couple-exit{from{opacity:1}to{opacity:0}}
+@keyframes couple-in{from{transform:translateY(3svh) scale(.94)}to{transform:translateY(-3svh) scale(1)}}
 @keyframes couple-heart{0%{opacity:0;transform:translateY(12px) scale(.38)}48%{opacity:1;transform:translateY(-7px) scale(1.12)}81%,100%{opacity:1;transform:translateY(-12px) scale(1)}}
 @keyframes couple-twinkle{0%{opacity:0;transform:translate(0,0) scale(.5)}35%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.6)}}
 .water-live:empty{display:none}
