@@ -1,9 +1,11 @@
 'use client';
+import { fetchFood } from '@/lib/backend/food-client';
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Barcode, Search } from 'lucide-react';
 
+type LookupSource = { label: string; status: 'ok' | 'unavailable' | 'not-configured' };
 type Nutrient = { name: string; value: number | null; unit: string | null };
 type Food = { id: string | number; name: string; source: string; nutrients: Nutrient[]; brand?: string | null; basis?: string };
 const label = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -39,7 +41,7 @@ export function NutritionLookup() {
 
     try {
       const endpoint = mode === 'name' ? '/api/nutrition/search?q=' + encodeURIComponent(query) : '/api/products/' + query;
-      const response = await fetch(endpoint, { signal: controller.signal });
+      const response = await fetchFood(endpoint, { signal: controller.signal });
       const result = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok) {
@@ -49,7 +51,14 @@ export function NutritionLookup() {
       if (mode === 'name') {
         const found = Array.isArray(result.foods) ? result.foods as Food[] : [];
         setFoods(found);
-        if (!found.length) setMessage('Não encontramos alimentos com esse nome. Tente outro termo.');
+        const sources = Array.isArray(result.sources) ? result.sources as LookupSource[] : [];
+        const unavailable = sources.filter((source) => source.status === 'unavailable').map((source) => source.label);
+        const unconfigured = sources.filter((source) => source.status === 'not-configured').map((source) => source.label);
+        setMessage([
+          !found.length && 'Não encontramos alimentos com esse nome nas fontes que responderam. Tente outro termo.',
+          unavailable.length > 0 && ('Temporariamente indisponível: ' + unavailable.join(', ') + '.'),
+          unconfigured.length > 0 && ('Ainda não configurado: ' + unconfigured.join(', ') + '.'),
+        ].filter(Boolean).join(' '));
       } else {
         const nutrition = result.nutrition ?? {};
         setFoods([{
@@ -89,7 +98,7 @@ export function NutritionLookup() {
       <form onSubmit={search} className="nc-extra-form">
         <label>{mode === 'name' ? 'Nome do alimento' : 'Número do código de barras'}
           <input value={term} onChange={(event) => setTerm(event.target.value)} type={mode === 'name' ? 'search' : 'text'}
-            inputMode={mode === 'code' ? 'numeric' : undefined} placeholder={mode === 'name' ? 'Ex.: banana ou chicken' : 'Ex.: 7891234567890'}
+            inputMode={mode === 'code' ? 'numeric' : undefined} placeholder={mode === 'name' ? 'Ex.: banana ou feijão' : 'Ex.: 7891234567890'}
             minLength={mode === 'name' ? 2 : 8} maxLength={mode === 'name' ? 80 : 14} required />
         </label>
         <button type="submit" className="nc-primary" disabled={pending}>{mode === 'name' ? <Search size={19} /> : <Barcode size={21} />}{pending ? 'Buscando…' : 'Consultar alimento'}</button>

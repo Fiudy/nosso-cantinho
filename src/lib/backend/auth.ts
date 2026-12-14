@@ -1,5 +1,5 @@
 'use client';
-import { onIdTokenChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { EmailAuthProvider, onIdTokenChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, updatePassword } from 'firebase/auth';
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { getFirebaseServices, useFirebaseBackend } from './firebase';
 import { createClient } from '@/lib/supabase';
@@ -84,5 +84,24 @@ export async function closeAccountSession() {
     if (!client) throw new Error('Configuração indisponível.');
     const {error} = await client.auth.signOut();
     if (error) throw error;
+  }
+}
+
+export async function changeAccountPassword(uid: string, current: string, next: string) {
+  const auth = getFirebaseServices()?.auth;
+  const user = auth?.currentUser;
+  if (!auth || !user?.email || user.uid !== uid) return 'no_session';
+  if (next.length < 8 || next.length > 4096 || next === current || !next.trim()) return 'weak_password';
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+    if (auth.currentUser?.uid !== uid) return 'no_session';
+    await updatePassword(user, next);
+    return 'ok';
+  } catch (error) {
+    const code = errorCode(error);
+    if (['auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials'].includes(code)) return 'wrong_password';
+    if (['auth/weak-password','auth/password-does-not-meet-requirements'].includes(code)) return 'weak_password';
+    if (code === 'auth/too-many-requests') return 'too_many_requests';
+    return 'unavailable';
   }
 }

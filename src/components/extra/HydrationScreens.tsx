@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { useEffect, useState } from 'react';
 import { Droplet, Target } from 'lucide-react';
 import { formatLitres, hydrationDateLabel as dateLabel, hydrationDay as localDay, moveHydrationDay as moveDay, hydrationWeekLabel as weekLabel, hydrationTimeLabel } from '@/lib/calendar';
@@ -101,6 +102,7 @@ export function Goal({ hydration }: { hydration: Hydration }) {
       <button type="submit" disabled={saving} className="nc-primary">{saving ? 'Salvando…' : 'Salvar minha meta'}</button>
     </form> : <Link href="/login" className="nc-primary">Entrar para definir minha meta</Link>}
     {message && <p className="nc-extra-note" role="status">{message}</p>}
+    {useFirebaseBackend && process.env.NEXT_PUBLIC_HYDRATION_SETUP_ENABLED === 'true' && <Link href="/agua/configurar">Editar peso, altura e meta</Link>}
     <Link href="/agua/historico">Ver meus registros</Link>
   </section>;
 }

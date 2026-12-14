@@ -1,3 +1,4 @@
+import { foodAccessError } from '@/lib/backend/food-request';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const revalidate = 900;
@@ -15,6 +16,8 @@ type MealDbMeal = {
 };
 
 export async function GET(request: NextRequest) {
+  const accessError = await foodAccessError(request);
+  if (accessError) return accessError;
   const query = request.nextUrl.searchParams.get('q')?.trim() ?? '';
   const category = request.nextUrl.searchParams.get('category')?.trim() ?? '';
 
