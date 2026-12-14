@@ -20,10 +20,26 @@ export function NutritionLookup() {
   const [source, setSource] = useState<'all' | 'taco'>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('fonte') === 'taco' ? 'taco' : 'all');
   const [term, setTerm] = useState('');
   const [foods, setFoods] = useState<Food[]>([]);
+  const [categories, setCategories] = useState<{name:string; foods:number}[]>([]);
+  const [category, setCategory] = useState('');
+  const [catalogTotal, setCatalogTotal] = useState<number>();
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (mode !== 'name' || source !== 'taco') return;
+    const controller = new AbortController();
+    void fetchFood('/api/nutrition/catalog?view=categories',{signal:controller.signal})
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (controller.signal.aborted || !Array.isArray(data?.categories)) return;
+        setCategories(data.categories);
+        setCatalogTotal(data.total);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [mode,source]);
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +48,7 @@ export function NutritionLookup() {
 
   async function runSearch(searchTerm: string) {
     const query = searchTerm.trim();
-    if (mode === 'name' ? query.length < 2 : !/^\d{8,14}$/.test(query)) {
+    if (mode === 'name' ? (!category || source !== 'taco') && query.length < 2 : !/^\d{8,14}$/.test(query)) {
       setMessage(mode === 'name' ? 'Digite pelo menos 2 caracteres.' : 'Informe de 8 a 14 dígitos, sem espaços.');
       return;
     }
@@ -45,7 +61,9 @@ export function NutritionLookup() {
     setMessage('');
 
     try {
-      const endpoint = mode === 'name' ? '/api/nutrition/search?q=' + encodeURIComponent(query) + '&source=' + source : '/api/products/' + query;
+      const endpoint = mode === 'code' ? '/api/products/' + query
+        : source === 'taco' && category ? '/api/nutrition/catalog?category=' + encodeURIComponent(category) + '&q=' + encodeURIComponent(query)
+        : '/api/nutrition/search?q=' + encodeURIComponent(query) + '&source=' + source;
       const response = await fetchFood(endpoint, { signal: controller.signal });
       const result = await response.json();
       if (controller.signal.aborted) return;
@@ -88,6 +106,7 @@ export function NutritionLookup() {
   function changeMode(next: typeof mode) {
     request.current?.abort();
     setMode(next);
+    setCategory('');
     setPending(false);
     setTerm('');
     setMessage('');
@@ -105,6 +124,7 @@ export function NutritionLookup() {
           <button type="button" aria-pressed={source === 'all'} onClick={() => { changeMode('name'); setSource('all'); }}>Todas as fontes</button>
           <button type="button" aria-pressed={source === 'taco'} onClick={() => { changeMode('name'); setSource('taco'); }}>TACO · Brasil</button>
         </div>
+        {source === 'taco' && catalogTotal !== undefined && <p className="nc-extra-note">{catalogTotal} alimentos da TACO · NEPA/UNICAMP</p>}
         {source === 'taco' && <div className="brief-pills" aria-label="Sugestões para consultar na TACO">
           {['Feijão','Arroz','Banana','Mandioca','Aveia','Frango'].map(food => (
             <button key={food} type="button" onClick={() => { setTerm(food); void runSearch(food); }}>{food}</button>
@@ -112,10 +132,18 @@ export function NutritionLookup() {
         </div>}
       </>}
       <form onSubmit={search} className="nc-extra-form">
-        <label>{mode === 'name' ? 'Nome do alimento' : 'Número do código de barras'}
+        {mode === 'name' && source === 'taco' && categories.length > 0 &&
+          <label>Categoria
+            <select value={category} onChange={event => setCategory(event.target.value)}>
+              <option value="">Todas as categorias</option>
+              {categories.map(item => <option value={item.name} key={item.name}>{item.name} ({item.foods})</option>)}
+            </select>
+          </label>}
+
+        <label>{mode === 'name' ? category && source === 'taco' ? 'Nome do alimento (opcional)' : 'Nome do alimento' : 'Número do código de barras'}
           <input value={term} onChange={(event) => setTerm(event.target.value)} type={mode === 'name' ? 'search' : 'text'}
             inputMode={mode === 'code' ? 'numeric' : undefined} placeholder={mode === 'name' ? 'Ex.: banana ou feijão' : 'Ex.: 7891234567890'}
-            minLength={mode === 'name' ? 2 : 8} maxLength={mode === 'name' ? 80 : 14} required />
+            minLength={mode === 'name' ? category && source === 'taco' ? undefined : 2 : 8} maxLength={mode === 'name' ? 80 : 14} required={!category || source !== 'taco' || mode === 'code'} />
         </label>
         <button type="submit" className="nc-primary" disabled={pending}>{mode === 'name' ? <Search size={19} /> : <Barcode size={21} />}{pending ? 'Buscando…' : 'Consultar alimento'}</button>
       </form>
