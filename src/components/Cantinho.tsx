@@ -197,7 +197,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
         </div>
       </>}
       {!extraPage && tab === 'recipes' && (detailSlug && !selected ? <>{titlebar('Receitas', 'recipes')}<div className="brief-body"><p className="brief-hint" role="status">{detailError || 'Carregando receita…'}</p><Link href="/receitas">Voltar às receitas</Link></div></> : selected ? <>
-        <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={isSaved(recipeKey(selected),selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} disabled={favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Heart size={22} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} /></button></header>
+        <header className="brief-top brief-detail-top"><button className="brief-icon" aria-label="Voltar às receitas" onClick={() => go('recipes')}><ArrowLeft size={21} /></button><span /><button className="brief-icon" aria-label={isSaved(recipeKey(selected),selected.title) ? 'Remover dos favoritos' : 'Salvar receita'} disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Heart size={22} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} /></button></header>
         <div className="brief-body brief-detail">{favorites.error && <p role="status">{favorites.error} <button onClick={favorites.retry}>Tentar de novo</button></p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {selected.image && <img className="brief-detail-image" src={selected.image} alt={selected.title} />}
@@ -208,7 +208,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
           {detailTab === 'Resumo' && <div className="brief-detail-copy"><p>{selected.description}</p><h3>Informação nutricional</h3><p>Valores por porção ainda não calculados.</p>{selected.id && <p>Receita fornecida por TheMealDB.</p>}</div>}
           {detailTab === 'Ingredientes' && <div className="brief-detail-copy">{selected.ingredients ? <><p>Lista base para 2 porções.{portions !== 2 && ` Para ${portions}, multiplique as medidas por ${volume(portions * 500)}.`}</p><ul>{selected.ingredients.map((item) => <li key={item}>{item}</li>)}</ul></> : <p>Ingredientes não disponíveis nesta sugestão.</p>}</div>}
           {detailTab === 'Preparo' && <div className="brief-detail-copy brief-recipe-prep"><Art name="cooking" width={125} height={105} />{selected.steps ? <ol>{selected.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p>Modo de preparo não disponível nesta sugestão.</p>}</div>}
-          <div className="brief-detail-cta"><button disabled={favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Bookmark size={18} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} />{isSaved(recipeKey(selected),selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
+          <div className="brief-detail-cta"><button disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Bookmark size={18} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} />{isSaved(recipeKey(selected),selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
         </div>
       </> : <>
         {titlebar(favoritesOnly ? 'Favoritos' : 'Receitas', favoritesOnly ? 'heart' : 'recipes', <Link href={favoritesOnly ? '/receitas' : '/favoritos'} className="brief-icon" aria-label={favoritesOnly ? 'Todas as receitas' : 'Mostrar favoritos'}><BrandIcon name={favoritesOnly ? 'recipes' : 'heart'} /></Link>)}
@@ -227,7 +227,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
             <button className="brief-recipe-link" onClick={() => viewRecipe(recipe)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={recipe.image || art('icon-recipes')} alt="" /><span><b>{recipe.title}</b><small><Clock3 size={13} /> {recipe.time} <Leaf size={13} /> {recipe.tag}</small></span>
-            </button><button className="brief-icon" disabled={favorites.saving || favorites.loading} onClick={() => toggleSaved(recipe)} aria-label={`${isSaved(recipeKey(recipe),recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={isSaved(recipeKey(recipe),recipe.title) ? 'currentColor' : 'none'} /></button>
+            </button><button className="brief-icon" disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(recipe)} aria-label={`${isSaved(recipeKey(recipe),recipe.title) ? 'Remover' : 'Salvar'} ${recipe.title}`}><Heart size={19} fill={isSaved(recipeKey(recipe),recipe.title) ? 'currentColor' : 'none'} /></button>
           </article>)}</div>
         </div>
       </>)}
