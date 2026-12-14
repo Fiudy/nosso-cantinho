@@ -53,7 +53,7 @@ export function FirebaseCouple() {
   </section>;
 }
 
-export function FirebaseShopping({onLogin}:{onLogin:()=>void}) {
+export function FirebaseShopping({onLogin,onCelebrate}:{onLogin:()=>void;onCelebrate:(detail:string)=>void}) {
   const {uid,space,loading,error}=useSpace();
   const [list,setList]=useState<{id:string;rows:ShoppingItem[]}>();
   const [filter,setFilter]=useState<'Todos'|Category>('Todos');
@@ -86,14 +86,14 @@ export function FirebaseShopping({onLogin}:{onLogin:()=>void}) {
     <h2>Nossa lista compartilhada</h2>
     <div className="brief-pills">{(['Todos',...shoppingCategories] as const).map(item=><button type="button" key={item} aria-pressed={filter===item} onClick={()=>setFilter(item)}>{item}</button>)}</div>
     <div className="nc-extra-rows">{visible.map(row=><div className="nc-extra-row" key={row.id}>
-      <label><input type="checkbox" checked={row.checked} disabled={busy} onChange={(e)=>void submit(()=>changeShopping(space.id,row.id,e.target.checked))}/> {row.name} {row.quantity&&'– '+row.quantity}</label>
+      <label><input type="checkbox" checked={row.checked} disabled={busy} onChange={(e)=>{const checked=e.target.checked; void submit(async()=>{await changeShopping(space.id,row.id,checked); if(checked) onCelebrate('Compra marcada como concluída.');});}}/> {row.name} {row.quantity&&'– '+row.quantity}</label>
       <button type="button" disabled={busy} aria-label={'Remover '+row.name} onClick={()=>void submit(()=>removeShopping(space.id,row.id))}><Trash2 size={18}/></button>
     </div>)}</div>
     {!visible.length&&<p>{list?.id===id?'Nenhum item nessa seleção.':'Carregando os itens…'}</p>}
     <form className="nc-extra-form" onSubmit={(event)=>{
       event.preventDefault();
       if (!name.trim()) return;
-      void submit(async()=>{await addShopping(space.id,uid,{name:name.trim(),quantity:quantity.trim(),category});setName('');setQuantity('');setFilter('Todos');});
+      void submit(async()=>{await addShopping(space.id,uid,{name:name.trim(),quantity:quantity.trim(),category});setName('');setQuantity('');setFilter('Todos');onCelebrate('Item adicionado à lista.');});
     }}>
       <label>Produto<input value={name} onChange={(e)=>setName(e.target.value)} maxLength={100} required/></label>
       <div className="nc-form-pair">

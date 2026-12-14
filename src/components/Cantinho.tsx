@@ -1,6 +1,6 @@
 'use client';
 import { fetchFood } from '@/lib/backend/food-client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -19,6 +19,9 @@ import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { FirebaseShopping } from '@/components/extra/FirebaseSpace';
 import { FoodPreferences } from '@/components/FoodPreferences';
 import { CoupleWaterSync, PartnerWaterCard, coupleWaterEnabled } from '@/components/PartnerWaterCard';
+import { WaterCelebration } from '@/components/WaterCelebration';
+import { waterCelebration } from '@/lib/water-celebration';
+import { startOfHydrationDay } from '@/lib/calendar';
 import { briefRecipes } from '@/lib/brief-recipes';
 
 const recipes = briefRecipes;
@@ -70,7 +73,14 @@ export function Cantinho({ pathname }: { pathname: string }) {
   const [waterNotice, setWaterNotice] = useState('');
   const adding = useRef(false);
   const [addingWater, setAddingWater] = useState(false);
-  const [waterReaction, setWaterReaction] = useState<'drinking' | 'celebrating' | null>(null);
+  const reactionId = useRef(0);
+  const [reaction, setReaction] = useState<{id:number; uid:string; path:string; kind:'glass'|'goal'|'action'; detail:string} | null>(null);
+  const clearReaction = useCallback(() => setReaction(null), []);
+  useEffect(() => { clearReaction(); }, [pathname, hydration.userId, clearReaction]);
+  const celebrateAction = (detail: string) => {
+    if (!hydration.userId) return;
+    setReaction({id:++reactionId.current, uid:hydration.userId, path:pathname, kind:'action', detail});
+  };
   const savedExternalKey = favorites.ids.filter(id => /^meal-\d+$/.test(id)).join(',');
   useEffect(() => {
     if (!favoritesOnly || !useFirebaseBackend || !hydration.userId || !savedExternalKey) { setRemoteSaved(undefined); return; }
@@ -91,9 +101,9 @@ export function Cantinho({ pathname }: { pathname: string }) {
     })).then(recipes => { if (!controller.signal.aborted) setRemoteSaved({uid,recipes}); });
     return () => controller.abort();
   }, [favoritesOnly, hydration.userId, savedExternalKey]);
-  const toggleSaved = (recipe:Recipe) => {
+  const toggleSaved = async (recipe:Recipe) => {
     if (useFirebaseBackend && !hydration.userId) router.push('/login');
-    else void favorites.toggle(recipeKey(recipe),recipe.title);
+    else if (await favorites.toggle(recipeKey(recipe),recipe.title) === 'added') celebrateAction('Receita salva nos favoritos.');
   };
   const isSaved = favorites.has;
   const savedSearchLoading = favoritesOnly && useFirebaseBackend && Boolean(savedExternalKey) && remoteSaved?.uid !== hydration.userId;
@@ -110,9 +120,13 @@ export function Cantinho({ pathname }: { pathname: string }) {
     setAddingWater(true);
     setWaterNotice('');
     try {
-      if (await hydration.addWater(amount)) {
-        setWaterNotice(`+${amount.toLocaleString('pt-BR')} mL registrados`);
-        setWaterReaction(water < hydration.goalMl && water + amount >= hydration.goalMl ? 'celebrating' : 'drinking');
+      const uid = hydration.userId;
+      const saved = await hydration.addWater(amount);
+      const prior = realWater && +hydration.day === +startOfHydrationDay(new Date()) ? water : null;
+      const kind = waterCelebration(saved, prior, amount, hydration.goalMl);
+      if (uid && kind) {
+        setWaterNotice(`${kind === 'goal' ? 'Meta batida! ' : ''}+${amount.toLocaleString('pt-BR')} mL registrados`);
+        setReaction({id: ++reactionId.current, uid, path: pathname, kind, detail: `+${amount.toLocaleString('pt-BR')} mL registrados`});
       }
     } finally { adding.current = false; setAddingWater(false); }
   };
@@ -189,7 +203,7 @@ export function Cantinho({ pathname }: { pathname: string }) {
     {coupleWaterEnabled && <CoupleWaterSync day={hydration.day} />}
     <aside className="desktop-rail"><Link href="/" className="brand"><Art name="app-icon" width={45} height={45} /><span>Nosso<br />Cantinho</span></Link><Navigation active={tab} desktop /><div className="nc-rail-note"><Art name="couple" width={132} height={100} /><p>Vida saudável a dois</p></div></aside>
     <section className="phone-content brief-content">
-      {extraPage && <ExtraScreen key={extraPage} path={extraPage} hydration={hydration} />}
+      {extraPage && <ExtraScreen key={extraPage} path={extraPage} hydration={hydration} onCelebrate={celebrateAction} />}
       {!extraPage && tab === 'home' && <>
         <header className="nc-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
         <div className="brief-body">
@@ -251,15 +265,15 @@ export function Cantinho({ pathname }: { pathname: string }) {
         {titlebar('Água', 'water')}
         <div className="brief-body"><h2 className="brief-list-title centered">Hidratação do casal hoje <Heart size={17} fill="currentColor" /></h2>
           {hydrationCards()}
-          <section className="brief-add-water"><Art key={waterReaction ?? "bottle"} name={waterReaction ?? "bottle"} width={150} height={183} className={waterReaction ? "brief-reaction" : undefined} /><div><h2>Adicionar água</h2>{[250, 500, 1000].map((amount) => <button key={amount} disabled={addingWater || hydration.loading || !hydration.userId} onClick={() => void addWater(amount)}><Plus size={16} />{amount === 1000 ? '1 L' : `${amount} mL`}</button>)}</div></section>
-          {(waterNotice || hydration.error || hydration.readError) && <p className="brief-hint" role="status">{hydration.error ?? hydration.readError ?? waterNotice}</p>}
+          <section className="brief-add-water"><Art name="bottle" width={150} height={183} /><div><h2>Adicionar água</h2>{[250, 500, 1000].map((amount) => <button key={amount} disabled={addingWater || hydration.loading || !hydration.userId} onClick={() => void addWater(amount)}><Plus size={16} />{amount === 1000 ? '1 L' : `${amount} mL`}</button>)}</div></section>
+          <p className="brief-hint water-live" role="status">{hydration.error ?? hydration.readError ?? waterNotice}</p>
           {hydration.readError && hydration.userId && <button className="nc-primary" onClick={() => void hydration.refresh()}>Tentar carregar de novo</button>}
           <Link className="brief-setting" href="/agua/meta"><Target /><b>Meta diária</b><small>{realWater ? volume(hydration.goalMl) + ' L' : 'Configurar'}</small><ChevronRight /></Link>
           <Link className="brief-setting" href="/agua/historico"><Droplet /><span><b>Histórico de água</b><small>Registros dos últimos sete dias</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Lembrete de hidratação</b><small>Ajustar notificações</small></span><ChevronRight /></Link>
         </div>
       </>}
-      {!extraPage && tab === 'shopping' && <>{titlebar('Lista de compras', 'cart')}<div className="brief-body brief-shopping">{useFirebaseBackend ? <FirebaseShopping onLogin={login} /> : <SharedShoppingList />}{!useFirebaseBackend && !hydration.userId && <div className="brief-shopping-access"><Art name="planning" width={130} height={108} /><button className="brief-green" onClick={login}>Entrar na minha conta</button></div>}</div></>}
+      {!extraPage && tab === 'shopping' && <>{titlebar('Lista de compras', 'cart')}<div className="brief-body brief-shopping">{useFirebaseBackend ? <FirebaseShopping onLogin={login} onCelebrate={celebrateAction} /> : <SharedShoppingList />}{!useFirebaseBackend && !hydration.userId && <div className="brief-shopping-access"><Art name="planning" width={130} height={108} /><button className="brief-green" onClick={login}>Entrar na minha conta</button></div>}</div></>}
       {!extraPage && tab === 'profile' && (pathname === '/notificacoes' ? <>
         {titlebar('Notificações', 'bell')}<div className="brief-body brief-profile">
           <div className="nc-sub-hero"><Art name="drinking" width={154} height={130} /><div><h2>Um lembrete com carinho</h2><p>Escolha se este aparelho recebe avisos para beber água.</p></div></div>
@@ -284,6 +298,8 @@ export function Cantinho({ pathname }: { pathname: string }) {
           {profileMessage && <p role="status" className="brief-hint">{profileMessage}</p>}
         </div>
       </>)}
+      {reaction && reaction.uid === hydration.userId && reaction.path === pathname && <WaterCelebration key={reaction.id} kind={reaction.kind} detail={reaction.detail} onFinish={clearReaction} />}
+      <span className="water-action-live" role="status">{reaction?.kind === 'action' && reaction.uid === hydration.userId && reaction.path === pathname ? reaction.detail : ''}</span>
       <Navigation active={tab} />
     </section>
   </main>;

@@ -78,7 +78,7 @@ export function History({ hydration }: { hydration: Hydration }) {
   </>;
 }
 
-export function Goal({ hydration }: { hydration: Hydration }) {
+export function Goal({ hydration, onCelebrate }: { hydration: Hydration; onCelebrate:(detail:string)=>void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -95,6 +95,7 @@ export function Goal({ hydration }: { hydration: Hydration }) {
         if (await hydration.updateGoal(Number(goal))) {
           setDraft(null);
           setMessage('Meta atualizada.');
+          onCelebrate('Meta diária atualizada.');
         } else setMessage('Não foi possível salvar. Confira o volume e tente de novo.');
       } finally { setSaving(false); }
     }}>
