@@ -7,7 +7,7 @@ import { recipeSlug } from '../src/lib/screens.ts';
 
 test('every real recipe photo is a local verified file with attribution and no unmatched recipe', () => {
   const slugs = new Set(briefRecipes.map(r => recipeSlug(r.title)));
-  assert.ok(Object.keys(recipePhotos).length >= 10);
+  assert.ok(Object.keys(recipePhotos).length >= 24);
   for (const [slug,p] of Object.entries(recipePhotos)) {
     assert.ok(slugs.has(slug), slug);
     assert.match(p.source, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
@@ -18,4 +18,5 @@ test('every real recipe photo is a local verified file with attribution and no u
     assert.equal(asset.toString('ascii',8,12),'WEBP',slug);
   }
   assert.equal(recipePhoto('Não existe'),undefined);
+  assert.equal(recipePhoto("Creme gelado de manga com maracujá"), undefined);
 });
