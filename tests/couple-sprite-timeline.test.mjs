@@ -6,8 +6,10 @@ test('a water entry starts with a toast, shows the kiss and finishes with a smil
   const timeline = coupleTimeline('glass');
   assert.equal(coupleFrameAt(timeline,0),'toast');
   assert.equal(coupleFrameAt(timeline,680),'kiss');
-  assert.equal(coupleFrameAt(timeline,1450),'settle');
-  assert.equal(coupleFrameAt(timeline,2200),null);
+  const end = timeline.reduce((sum, frame)=>sum+frame.duration,0);
+  assert.ok(end <= 1600);
+  assert.equal(coupleFrameAt(timeline,end-1),'settle');
+  assert.equal(coupleFrameAt(timeline,end),null);
 });
 
 test('the goal celebration adds a jump and two actual kiss poses', () => {

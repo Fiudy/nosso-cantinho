@@ -3,7 +3,7 @@
 import { CantinhoSelect } from '@/components/CantinhoSelect';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { briefRecipes } from '@/lib/brief-recipes';
 import { dateLabel, localDay, weekDays, weekLabel } from '@/lib/calendar';
@@ -11,6 +11,7 @@ import { recipeSlug } from '@/lib/screens';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
 import { deleteMeal, saveMeal, watchMeals } from '@/lib/backend/household';
 import { useSpace } from '@/hooks/useSpace';
+import { dayDirection } from '@/lib/rotina-motion';
 
 type Slot = 'Almoço' | 'Jantar';
 type Entry = { day: string; slot: Slot; recipe: string };
@@ -36,7 +37,13 @@ function readEntries(): Entry[] {
 export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
   const [today, setToday] = useState<Date>();
   const [offset, setOffset] = useState(0);
-  const [day, setDay] = useState('');
+  const [{day, direction}, setDay] = useState({day:'',direction:'still'});
+  const lock=useRef(false);
+  function selectDay(next:string) {
+    if (lock.current || next===day) return;
+    setDay({day:next,direction:dayDirection(day,next)});
+    setMessage('');
+  }
   const [entries, setEntries] = useState<Entry[]>([]);
   const [slot, setSlot] = useState<Slot>('Almoço');
   const [recipe, setRecipe] = useState('');
@@ -52,7 +59,7 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
   useEffect(() => {
     const now = new Date();
     setToday(now);
-    setDay(localDay(now));
+    setDay({day:localDay(now),direction:'still'});
     setEntries(readEntries());
   }, []);
 
@@ -64,20 +71,21 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
   },[sharedId,weekStart,weekEnd]);
 
   async function change(entry:Entry, remove=false) {
-    if (saving || household.loading) return;
+    if (lock.current || household.loading || household.error) return;
     if (!sharedId) {
       const next=entries.filter(item=>item.day!==entry.day||item.slot!==entry.slot);
       commit(remove ? next : [...next,entry],remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`, !remove);
       return;
     }
+    lock.current=true;
     setSaving(true);
     try {
       if (remove) await deleteMeal(sharedId,entry.day,codeFor(entry.slot));
       else await saveMeal(sharedId,{day:entry.day,slot:codeFor(entry.slot),recipe:entry.recipe});
       setMessage(remove ? 'Receita removida do dia.' : `${entry.slot} planejado.`);
-      if (!remove) onCelebrate(`${entry.slot} planejado.`);
+      if (!remove) {setRecipe('');onCelebrate(`${entry.slot} planejado.`);}
     } catch {setMessage('Não foi possível salvar a refeição. Tente novamente.');}
-    finally {setSaving(false);}
+    finally {lock.current=false;setSaving(false);}
   }
 
   function commit(updated: Entry[], feedback: string, celebrate: boolean) {
@@ -85,20 +93,21 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
       window.localStorage.setItem(storageKey, JSON.stringify(updated));
       setEntries(updated);
       setMessage(feedback);
-      if (celebrate) onCelebrate(feedback);
+      if (celebrate) {setRecipe('');onCelebrate(feedback);}
     } catch {
       setMessage('Não foi possível salvar neste navegador. Tente novamente.');
     }
   }
 
   if (!today || household.loading) return <p className="nc-extra-note" role="status">Abrindo o calendário…</p>;
+  if (household.error) return <p className="nc-extra-note" role="alert">Não foi possível abrir o calendário do casal.</p>;
   const days = weekDays(today, offset);
 
   function chooseWeek(direction: number) {
+    if (lock.current || !today) return;
     const next = offset + direction;
     setOffset(next);
-    setDay(localDay(next === 0 ? today! : weekDays(today!, next)[0]));
-    setMessage('');
+    selectDay(localDay(next === 0 ? today : weekDays(today, next)[0]));
   }
 
   return <>
@@ -111,7 +120,7 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
       <div className="nc-week-grid" aria-label="Dias desta semana">
         {days.map((date) => {
           const key = localDay(date);
-          return <button key={key} type="button" aria-label={date.toLocaleDateString('pt-BR', {dateStyle:'full'})} aria-pressed={key === day} onClick={() => setDay(key)}>
+          return <button key={key} type="button" aria-label={date.toLocaleDateString('pt-BR', {dateStyle:'full'})} aria-pressed={key === day} aria-current={key===localDay(today) ? 'date' : undefined} aria-disabled={saving} onClick={() => selectDay(key)}>
             <small>{weekLabel.format(date).replace('.', '')}</small><strong>{date.getDate()}</strong>
             {visible.some((entry) => entry.day === key) && <i aria-hidden="true" />}
           </button>;
@@ -119,8 +128,10 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
       </div>
     </section>
     <section className="nc-extra-card">
-      <h2><CalendarDays size={21} /> Refeições do dia</h2>
-      <div className="nc-extra-rows">
+      <div className="nc-plan-heading"><h2><CalendarDays size={21} /> Refeições do dia</h2>
+        <p>{days.find(date=>localDay(date)===day)?.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p>
+      </div>
+      <div className="nc-extra-rows nc-plan-meals" key={day} data-direction={direction}>
         {slots.map((meal) => {
           const item = visible.find((entry) => entry.day === day && entry.slot === meal);
           const title = recipes.find((row) => row.slug === item?.recipe)?.title;
@@ -134,7 +145,6 @@ export function WeeklyPlan({onCelebrate}:{onCelebrate:(detail:string)=>void}) {
         event.preventDefault();
         if (!day || !recipes.some((item) => item.slug === recipe)) return;
         void change({day,slot,recipe});
-        setRecipe('');
       }}>
         <div className="nc-form-pair">
           <CantinhoSelect<Slot> label="Refeição" value={slot} onValueChange={setSlot} options={slots.map(value=>({value,label:value}))} disabled={saving} />

@@ -58,8 +58,11 @@ export function watchSpace(uid:string, change:(value:Space|null)=>void, fail:()=
   },fail);
   return ()=> {stopMembership();stopSpace?.();};
 }
-export function watchShopping(spaceId:string,change:(rows:ShoppingItem[])=>void,fail:()=>void) {
-  return onSnapshot(query(collection(db(),'spaces',spaceId,'shopping'),orderBy('createdAt')),(result)=>change(result.docs.map(row=>({...row.data(),id:row.id} as ShoppingItem))),fail);
+export function watchShopping(spaceId:string,change:(rows:ShoppingItem[])=>void,fail:()=>void,confirmedOnly=false) {
+  return onSnapshot(query(collection(db(),'spaces',spaceId,'shopping'),orderBy('createdAt')),{includeMetadataChanges:confirmedOnly},(result)=>{
+    if (confirmedOnly && result.metadata.hasPendingWrites) return;
+    change(result.docs.map(row=>({...row.data(),id:row.id} as ShoppingItem)));
+  },fail);
 }
 export async function addShopping(spaceId:string,uid:string, entry:Pick<ShoppingItem,'name'|'quantity'|'category'>) {
   await addDoc(collection(db(),'spaces',spaceId,'shopping'),{...entry,checked:false,creator:uid,createdAt:serverTimestamp()});

@@ -5,8 +5,8 @@ export type CelebrationKind = 'glass' | 'goal' | 'action';
 type Timeline = readonly { pose: Pose; duration: number }[];
 
 const scenes = {
-  glass: [['toast',330],['ready',125],['approach',180],['kiss',280],['embrace',280],['hug',210],['settle',635]],
-  goal: [['toast',300],['jump',280],['settle',180],['ready',145],['approach',160],['kiss',300],['embrace',380],['hug',245],['bow',235],['settle',775]],
+  glass: [['toast',240],['ready',110],['approach',155],['kiss',265],['embrace',245],['hug',160],['settle',225]],
+  goal: [['toast',260],['jump',310],['settle',140],['ready',120],['approach',175],['kiss',330],['embrace',390],['hug',360],['bow',230],['settle',385]],
   action: [['ready',190],['approach',220],['kiss',240],['embrace',320],['hug',300],['bow',290],['settle',480]],
 } as const satisfies Record<CelebrationKind, readonly (readonly [Pose, number])[]>;
 
