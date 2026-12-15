@@ -4,6 +4,7 @@ import { briefRecipes } from '@/lib/brief-recipes';
 import { recipeSlug } from '@/lib/screens';
 import './globals.css';
 import './visual.css';
+import './welcome-scene.css';
 import './extra.css';
 import './couple-polish.css';
 import './route-motion.css';

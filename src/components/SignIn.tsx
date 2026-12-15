@@ -3,10 +3,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { authenticateAccount } from '@/lib/backend/auth';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
+import { CantinhoWelcome } from '@/components/CantinhoWelcome';
+import { welcomeName } from '@/lib/welcome-scene';
 
 export function SignIn({ createAccount: requestedSignup = false }: { createAccount?: boolean }) {
   const router = useRouter();
@@ -15,15 +17,8 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null);
   const [welcome, setWelcome] = useState<{ name: string } | null>(null);
-  const continueRef = useRef<HTMLButtonElement>(null);
   const submitted = useRef(false);
-
-  useEffect(() => {
-    if (!welcome) return;
-    continueRef.current?.focus({ preventScroll: true });
-    const timeout = window.setTimeout(() => router.replace('/'), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1100 : 2400);
-    return () => window.clearTimeout(timeout);
-  }, [router, welcome]);
+  const continueHome = useCallback(() => router.replace('/'), [router]);
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,7 +44,7 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
           : 'Não foi possível concluir agora. Confira os dados e tente novamente.';
         setFeedback({ text, error: true });
       } else if (result.kind === 'signed-in') {
-        setWelcome({ name: result.name.trim().split(/\s+/)[0].slice(0,40) });
+        setWelcome({ name: welcomeName(result.name) });
       } else {
         setFeedback({ text: 'Confira o link de confirmação no seu e-mail para concluir o cadastro.', error: false });
       }
@@ -61,12 +56,7 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
     }
   }
 
-  if (welcome) return <main id="conteudo" className="nc-welcome-scene">
-    <span className="nc-welcome-kicker">NOSSO CANTINHO</span>
-    <div className="nc-welcome-art"><Image src="/assets/brief/celebrating.webp" width={530} height={420} alt="" priority /></div>
-    <div className="nc-welcome-copy"><h1>Que bom ter você aqui{welcome.name ? ', ' + welcome.name : ''}!</h1><p>Hoje tem mais um motivo pra se cuidar.</p></div>
-    <button ref={continueRef} onClick={() => router.replace('/')}>Ir para o início</button>
-  </main>;
+  if (welcome) return <CantinhoWelcome name={welcome.name} onContinue={continueHome} />;
 
   return <main id="conteudo" className="nc-auth nc-auth-arrive">
     <div className="nc-auth-art">
@@ -77,11 +67,11 @@ export function SignIn({ createAccount: requestedSignup = false }: { createAccou
       <p className="nc-eyebrow">VIDA SAUDÁVEL A DOIS</p>
       <h1>{createAccount ? 'Crie seu acesso' : 'Entre no seu cantinho'}</h1>
       <p>Cada um tem sua conta. O cantinho vocês compartilham.</p>
-      <form onSubmit={authenticate}>
+      <form onSubmit={authenticate} aria-busy={busy}>
         {createAccount && <label>Seu nome<input name="name" autoComplete="name" maxLength={60} required /></label>}
         <label>E-mail<input name="email" type="email" autoComplete="email" placeholder="voce@email.com" required /></label>
         <label>Senha<span className="nc-password"><input name="password" type={revealed ? 'text' : 'password'} autoComplete={createAccount ? 'new-password' : 'current-password'} minLength={createAccount ? 8 : undefined} required /><button type="button" aria-label={revealed ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setRevealed(!revealed)}>{revealed ? <EyeOff size={21} /> : <Eye size={21} />}</button></span>{createAccount && <small>Use pelo menos 8 caracteres.</small>}</label>
-        <button className="nc-primary" disabled={busy} type="submit">{busy ? 'Aguarde…' : createAccount ? 'Criar conta' : 'Entrar'}</button>
+        <button className="nc-primary" disabled={busy} type="submit">{busy ? (createAccount ? 'Criando conta…' : 'Entrando…') : createAccount ? 'Criar conta' : 'Entrar'}</button>
       </form>
       {feedback && <p className="nc-auth-feedback" role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
       {!useFirebaseBackend && <p className="nc-auth-switch">{createAccount ? 'Já tem conta? ' : 'Ainda não tem conta? '}<Link href={createAccount ? '/login' : '/cadastro'}>{createAccount ? 'Entre aqui' : 'Criar meu acesso'}</Link></p>}
