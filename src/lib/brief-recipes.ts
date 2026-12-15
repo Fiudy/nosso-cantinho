@@ -1,3 +1,4 @@
+import { everydayRecipes } from "./everyday-recipes.ts";
 import { houseRecipes } from "./house-recipes.ts";
 import { regionalRecipes } from "./regional-recipes.ts";
 import type { MealCategory } from "./recipe-catalog-ui";
@@ -37,3 +38,4 @@ briefRecipes.push(
 );
 
 briefRecipes.push(...houseRecipes, ...regionalRecipes);
+briefRecipes.unshift(...everydayRecipes);

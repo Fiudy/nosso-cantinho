@@ -1,6 +1,6 @@
 import { recipeSlug } from './screens.ts';
 
-export type RecipePhoto = { image:string; work:string; author:string; source:string; license:string; licenseUrl:string; cropped?:boolean };
+export type RecipePhoto = { image:string; work:string; author:string; source:string; license:string; licenseUrl:string; cropped?:boolean; referenceNote?:string };
 
 // Framing and the WebP conversion do not imply that the original photographer endorses our app.
 export const recipePhotos: Readonly<Record<string,RecipePhoto>> = {
@@ -11,14 +11,6 @@ export const recipePhotos: Readonly<Record<string,RecipePhoto>> = {
     "source": "https://commons.wikimedia.org/wiki/File:Tuna_sandwich.jpg",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
-  },
-  "creme-gelado-de-manga-com-maracuja": {
-    "image": "/assets/recipes/photos/creme-gelado-de-manga-com-maracuja.webp",
-    "work": "Mango cup.jpg",
-    "author": "E4024",
-    "source": "https://commons.wikimedia.org/wiki/File:Mango_cup.jpg",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
   },
   "mandioca-dourada-com-picadinho-de-linguica-e-vinagrete": {
     "image": "/assets/recipes/photos/mandioca-dourada-com-picadinho-de-linguica-e-vinagrete.webp",
@@ -132,6 +124,96 @@ export const recipePhotos: Readonly<Record<string,RecipePhoto>> = {
     "source": "https://commons.wikimedia.org/wiki/File:Pasta_with_sardines.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "arroz-e-feijao-caseiro": {
+    "work": "Arroz e feijão.jpg",
+    "author": "ViajantenoPlanetaTerra",
+    "source": "https://commons.wikimedia.org/wiki/File:Arroz_e_feij%C3%A3o.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image": "/assets/recipes/photos/arroz-e-feijao-caseiro.webp",
+    "referenceNote": "Foto de referência da dupla arroz e feijão; a receita usa feijão-carioca."
+  },
+  "sopa-de-aipim-com-cenoura": {
+    "work": "Sopa mandioca.jpg",
+    "author": "Sônia Vill",
+    "source": "https://commons.wikimedia.org/wiki/File:Sopa_mandioca.jpg",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "image": "/assets/recipes/photos/sopa-de-aipim-com-cenoura.webp",
+    "referenceNote": "Foto de referência de sopa de aipim. Na receita do app, vai cenoura."
+  },
+  "arroz-doce-de-coco-limao-e-cravo": {
+    "work": "Arroz Doce.jpg",
+    "author": "Luís Tinoco Azevedo",
+    "source": "https://commons.wikimedia.org/wiki/File:Arroz_Doce.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "image": "/assets/recipes/photos/arroz-doce-de-coco-limao-e-cravo.webp",
+    "referenceNote": "Foto de um arroz-doce tradicional com canela. A receita do app leva coco, limão e cravo."
+  },
+  "cocadinha-de-forno-com-limao": {
+    "work": "Cocada branca - iguaria brasileira (1).jpg",
+    "author": "Sintegrity",
+    "source": "https://commons.wikimedia.org/wiki/File:Cocada_branca_-_iguaria_brasileira_(1).jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image": "/assets/recipes/photos/cocadinha-de-forno-com-limao.webp",
+    "referenceNote": "Foto de referência de cocada branca. A versão do app é assada e leva limão."
+  },
+  "mingau-de-maca-e-canela": {
+    "work": "Apple cinnamon oatmeal.jpg",
+    "author": "Shisma",
+    "source": "https://commons.wikimedia.org/wiki/File:Apple_cinnamon_oatmeal.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "image": "/assets/recipes/photos/mingau-de-maca-e-canela.webp",
+    "referenceNote": "Foto de referência do mingau com maçã e canela, com cobertura diferente da receita."
+  },
+  "cuscuz-com-ovo-mexido-e-tomate": {
+    "work": "Cuscuz nordestino.jpg",
+    "author": "André Koehne",
+    "source": "https://commons.wikimedia.org/wiki/File:Cuscuz_nordestino.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image": "/assets/recipes/photos/cuscuz-com-ovo-mexido-e-tomate.webp",
+    "referenceNote": "Foto de referência do cuscuz de milho. Na receita, sirva com ovo mexido e tomate."
+  },
+  "cuxa-de-vinagreira-com-arroz-e-gergelim": {
+    "work": "Arroz de cuxá.jpg",
+    "author": "Ciriice",
+    "source": "https://commons.wikimedia.org/wiki/File:Arroz_de_cux%C3%A1.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image": "/assets/recipes/photos/cuxa-de-vinagreira-com-arroz-e-gergelim.webp",
+    "referenceNote": "Foto de referência do arroz de cuxá tradicional. A versão do app não leva camarão seco."
+  },
+  "frango-ensopado-com-batata": {
+    "work": "Chicken stew with mixed vegetables.jpg",
+    "author": "FBenjr123",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_stew_with_mixed_vegetables.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image": "/assets/recipes/photos/frango-ensopado-com-batata.webp",
+    "referenceNote": "Foto de referência de frango ensopado com legumes. No app, a receita leva batata e tomate."
+  },
+  "bolinho-de-chuva-assado-com-laranja": {
+    "work": "Bolinhos de chuva.jpg",
+    "author": "Avelludo",
+    "source": "https://commons.wikimedia.org/wiki/File:Bolinhos_de_chuva.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image": "/assets/recipes/photos/bolinho-de-chuva-assado-com-laranja.webp",
+    "referenceNote": "Foto dos bolinhos de chuva tradicionais. A versão do app é assada e leva laranja."
+  },
+  "pao-de-queijo-de-frigideira-com-polvilho-azedo": {
+    "work": "Pão de queijo.jpg",
+    "author": "Samory Santos (Sitenl on en.wikipedia).",
+    "source": "https://commons.wikimedia.org/wiki/File:P%C3%A3o_de_queijo.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "image": "/assets/recipes/photos/pao-de-queijo-de-frigideira-com-polvilho-azedo.webp",
+    "referenceNote": "Foto de pão de queijo tradicional. O preparo de frigideira do app fica mais achatado."
   }
 };
 
