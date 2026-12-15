@@ -16,16 +16,18 @@ export function useHydration() {
   const [day, setDay] = useState(() => startOfHydrationDay(new Date()));
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async (uid: string | null) => {
+  const refresh = useCallback(async (uid: string | null, quiet=false) => {
     const revision = ++request.current;
-    setLoading(!!uid);
+    if (!quiet) setLoading(!!uid);
     setReadError(null);
     if (!uid) return;
     const start = startOfHydrationDay(new Date());
-    setDay(previous => Number(previous) === Number(start) ? previous : start);
+    if (!quiet) setDay(previous => +previous === +start ? previous : start);
+
     try {
       const [goal, logs] = await Promise.all([readHydrationGoal(uid), readWaterLogs(uid,start,moveHydrationDay(start,1))]);
       if (request.current !== revision) return;
+      setDay(previous => +previous === +start ? previous : start);
       setGoalMl(goal);
       setTotalMl(logs.reduce((sum,row) => sum + row.amount_ml,0));
     } catch {
@@ -53,7 +55,7 @@ export function useHydration() {
   }, [refresh]);
 
   useEffect(() => {
-    const resume = () => { void refresh(current.current); };
+    const resume = () => { void refresh(current.current, +day === +startOfHydrationDay(new Date())); };
     const timer = window.setTimeout(resume, Math.max(0, +moveHydrationDay(day,1) - Date.now()) + 50);
     window.addEventListener('focus', resume);
     return () => { window.clearTimeout(timer); window.removeEventListener('focus', resume); };
@@ -70,8 +72,8 @@ export function useHydration() {
     try {
       await recordWater(uid, amountMl);
       if (current.current !== uid) return false;
-      void refresh(uid);
-      return true;
+      await refresh(uid,true);
+      return current.current === uid;
     } catch {
       if (current.current === uid) setError('Não foi possível salvar este registro. Tente novamente.');
       return false;

@@ -20,6 +20,8 @@ import { FoodPreferences } from '@/components/FoodPreferences';
 import { CoupleWaterSync, PartnerWaterCard, coupleWaterEnabled } from '@/components/PartnerWaterCard';
 import { COUPLE_SPRITE_URL, WaterCelebration } from '@/components/WaterCelebration';
 import { waterCelebration } from '@/lib/water-celebration';
+import { savedOnDay } from '@/lib/rotina-motion';
+import { HydrationPour } from '@/components/HydrationPour';
 import { startOfHydrationDay } from '@/lib/calendar';
 import { briefRecipes } from '@/lib/brief-recipes';
 import { RecipeArtwork } from '@/components/RecipeArtwork';
@@ -77,7 +79,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
   const [detailError, setDetailError] = useState('');
   const [waterNotice, setWaterNotice] = useState('');
   const adding = useRef(false);
-  const [addingWater, setAddingWater] = useState(false);
+  const [addingWater, setAddingWater] = useState<number|null>(null);
   const reactionId = useRef(0);
   const [reaction, setReaction] = useState<{id:number; uid:string; path:string; kind:'glass'|'goal'|'action'; detail:string} | null>(null);
   const clearReaction = useCallback(() => setReaction(null), []);
@@ -127,18 +129,20 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
   const addWater = async (amount: number) => {
     if (adding.current) return;
     adding.current = true;
-    setAddingWater(true);
+    setAddingWater(amount);
     setWaterNotice('');
     try {
       const uid = hydration.userId;
-      const saved = await hydration.addWater(amount);
-      const prior = realWater && +hydration.day === +startOfHydrationDay(new Date()) ? water : null;
+      const start = +startOfHydrationDay(new Date());
+      const confirmed = await hydration.addWater(amount);
+      const saved = savedOnDay(confirmed, start, +startOfHydrationDay(new Date()));
+      const prior = realWater && +hydration.day === start ? water : null;
       const kind = waterCelebration(saved, prior, amount, hydration.goalMl);
       if (uid && kind) {
         setWaterNotice(`${kind === 'goal' ? 'Meta batida! ' : ''}+${amount.toLocaleString('pt-BR')} mL registrados`);
         setReaction({id: ++reactionId.current, uid, path: pathname, kind, detail: `+${amount.toLocaleString('pt-BR')} mL registrados`});
       }
-    } finally { adding.current = false; setAddingWater(false); }
+    } finally { adding.current = false; setAddingWater(null); }
   };
   const [recipeSearchLoading, setRecipeSearchLoading] = useState(false);
   const [recipeSearchError, setRecipeSearchError] = useState('');
@@ -286,7 +290,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
         {titlebar('Água', 'water')}
         <div className="brief-body"><h2 className="brief-list-title centered">Hidratação do casal hoje <Heart size={17} fill="currentColor" /></h2>
           {hydrationCards()}
-          <section className="brief-add-water"><Art name="bottle" width={150} height={183} /><div><h2>Adicionar água</h2>{[250, 500, 1000].map((amount) => <button key={amount} disabled={addingWater || hydration.loading || !hydration.userId} onClick={() => void addWater(amount)}><Plus size={16} />{amount === 1000 ? '1 L' : `${amount} mL`}</button>)}</div></section>
+          <HydrationPour total={realWater ? water : null} goal={hydration.goalMl} pending={addingWater} disabled={hydration.loading || !hydration.userId} onAdd={amount=>void addWater(amount)}/>
           <p className="brief-hint water-live" role="status">{hydration.error ?? hydration.readError ?? waterNotice}</p>
           {hydration.readError && hydration.userId && <button className="nc-primary" onClick={() => void hydration.refresh()}>Tentar carregar de novo</button>}
           <Link className="brief-setting" href="/agua/meta"><Target /><b>Meta diária</b><small>{realWater ? volume(hydration.goalMl) + ' L' : 'Configurar'}</small><ChevronRight /></Link>

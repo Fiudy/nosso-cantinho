@@ -3,13 +3,14 @@
 import { CantinhoSelect } from '@/components/CantinhoSelect';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Copy, HeartHandshake, Plus, Trash2 } from 'lucide-react';
 import { useSpace } from '@/hooks/useSpace';
 import { coupleWaterEnabled } from '@/components/PartnerWaterCard';
 import { addShopping, changeShopping, createSpace, removeShopping, shoppingCategories, acceptInvite, watchMeals, watchShopping } from '@/lib/backend/household';
 import type { Category, Meal, ShoppingItem } from '@/lib/backend/household';
 import { localDay, weekDays } from '@/lib/calendar';
+import { shoppingProgress } from '@/lib/rotina-motion';
 
 export function FirebaseCouple() {
   const {uid,space,error,loading}=useSpace();
@@ -64,18 +65,21 @@ export function FirebaseShopping({onLogin,onCelebrate}:{onLogin:()=>void;onCeleb
   const [quantity,setQuantity]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
-  const id=space?.id;
+  const id=space?.partner ? space.id : undefined;
+  const lock=useRef(false);
+  const current=useRef<HTMLDivElement>(null);
 
   useEffect(()=>{
     if (!id) return;
-    return watchShopping(id,(rows)=>setList({id,rows}),()=>setMessage('Não foi possível consultar a lista.'));
+    return watchShopping(id,(rows)=>setList({id,rows}),()=>setMessage('Não foi possível consultar a lista.'),true);
   },[id]);
 
   async function submit(op:()=>Promise<void>) {
-    if (busy) return;
+    if (lock.current) return;
+    lock.current=true;
     setBusy(true);setMessage('');
     try {await op();} catch {setMessage('Não foi possível salvar a mudança. Tente novamente.');}
-    finally {setBusy(false);}
+    finally {lock.current=false;setBusy(false);}
   }
 
   if (loading) return <p role="status">Carregando a lista…</p>;
@@ -83,13 +87,18 @@ export function FirebaseShopping({onLogin,onCelebrate}:{onLogin:()=>void;onCeleb
   if (!uid) return <section className="nc-extra-card"><p>Entre para ver as compras do casal.</p><button type="button" className="nc-primary" onClick={onLogin}>Entrar na minha conta</button></section>;
   if (!space?.partner) return <section className="nc-extra-card"><p>Conectem os dois perfis para usar a lista compartilhada.</p><Link className="nc-primary" href="/casal">Conectar perfis</Link></section>;
   const rows=list?.id===id ? list?.rows??[] : [];
+  const progress=shoppingProgress(rows);
   const visible=rows.filter((row)=>filter==='Todos'||row.category===filter);
-  return <section className="nc-extra-card">
+  return <section className="nc-extra-card nc-shopping-motion">
     <h2>Nossa lista compartilhada</h2>
+    {list?.id===id && <div className="nc-shopping-meter">
+      <p role="status"><strong>{progress.total>0 && progress.checked===progress.total ? 'Tudo comprado' : 'Compras da vez'}</strong><span>{progress.checked} de {progress.total} {progress.total===1?'item':'itens'}</span></p>
+      <div aria-hidden="true"><span style={{transform:`scaleX(${progress.ratio})`}}/></div>
+    </div>}
     <div className="brief-pills">{(['Todos',...shoppingCategories] as const).map(item=><button type="button" key={item} aria-pressed={filter===item} onClick={()=>setFilter(item)}>{item}</button>)}</div>
-    <div className="nc-extra-rows">{visible.map(row=><div className="nc-extra-row" key={row.id}>
-      <label><input type="checkbox" checked={row.checked} disabled={busy} onChange={(e)=>{const checked=e.target.checked; void submit(async()=>{await changeShopping(space.id,row.id,checked); if(checked) onCelebrate('Compra marcada como concluída.');});}}/> {row.name} {row.quantity&&'– '+row.quantity}</label>
-      <button type="button" disabled={busy} aria-label={'Remover '+row.name} onClick={()=>void submit(()=>removeShopping(space.id,row.id))}><Trash2 size={18}/></button>
+    <div className="nc-extra-rows" ref={current} tabIndex={-1} aria-label="Itens da lista">{visible.map(row=><div className="nc-extra-row" data-checked={row.checked} key={row.id}>
+      <label><input type="checkbox" checked={row.checked} aria-disabled={busy} onChange={(e)=>{if (lock.current) return;const checked=e.target.checked; void submit(async()=>{await changeShopping(space.id,row.id,checked); if(checked) onCelebrate('Compra marcada como concluída.');});}}/> <span><strong>{row.name}</strong>{row.quantity&&<small>{row.quantity}</small>}</span></label>
+      <button type="button" aria-disabled={busy} aria-label={'Remover '+row.name} onClick={(event)=>{const focused=event.currentTarget===document.activeElement; void submit(async()=>{await removeShopping(space.id,row.id); if (focused && document.activeElement===document.body) current.current?.focus();});}}><Trash2 size={18}/></button>
     </div>)}</div>
     {!visible.length&&<p>{list?.id===id?'Nenhum item nessa seleção.':'Carregando os itens…'}</p>}
     <form className="nc-extra-form" onSubmit={(event)=>{
