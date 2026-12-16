@@ -10,7 +10,7 @@ Valide com `node --test tests/house-recipes.test.mjs tests/recipe-catalog-ui.tes
 
 ## Fotografias reais
 
-128 das 178 receitas locais têm fotografias reais de referência, publicadas pelo Wikimedia Commons com créditos e licença individuais. As fotografias de variações do prato são identificadas no detalhe. Os créditos, a licença e as adaptações ficam em `src/lib/recipe-photos.ts`. Nas 50 receitas sem foto compatível e reutilizável confirmada, o app ainda exibe a ilustração identificada, sem apresentar um prato diferente como se fosse o da receita.
+130 das 178 receitas locais têm fotografias reais de referência, publicadas pelo Wikimedia Commons com créditos e licença individuais. As fotografias de variações do prato são identificadas no detalhe. Os créditos, a licença e as adaptações ficam em `src/lib/recipe-photos.ts`. Nas 48 receitas sem foto compatível e reutilizável confirmada, o app ainda exibe a ilustração identificada, sem apresentar um prato diferente como se fosse o da receita.
 
 ## Vídeos de preparo
 
@@ -18,9 +18,7 @@ Valide com `node --test tests/house-recipes.test.mjs tests/recipe-catalog-ui.tes
 
 ### Receitas ainda sem foto licenciada confirmada
 
-- Broinhas de fubá com erva-doce
 - Pão de milho caseiro com manteiga de ervas
-- Bolo de aipim com coco fresco
 - Batata-doce amassada com leite de coco e rapadura
 - Sanduíche de queijo coalho com doce de caju
 - Queijo minas tostado com compota rápida de jabuticaba

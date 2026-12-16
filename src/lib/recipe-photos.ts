@@ -4,6 +4,26 @@ export type RecipePhoto = { image:string; work:string; author:string; source:str
 
 // Framing and the WebP conversion do not imply that the original photographer endorses our app.
 export const recipePhotos: Readonly<Record<string,RecipePhoto>> = {
+  "broinhas-de-fuba-com-erva-doce": {
+    "image": "/assets/recipes/photos/broinhas-de-fuba-com-erva-doce.webp",
+    "work": "Broa de Fubá @ SL Café (6879095574).jpg",
+    "author": "Wagner Tamanaha",
+    "source": "https://commons.wikimedia.org/wiki/File:Broa_de_Fub%C3%A1_%40_SL_Caf%C3%A9_%286879095574%29.jpg",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "cropped": true,
+    "referenceNote": "A foto mostra uma broa de fubá de café. A receita do app rende broinhas com erva-doce."
+  },
+  "bolo-de-aipim-com-coco-fresco": {
+    "image": "/assets/recipes/photos/bolo-de-aipim-com-coco-fresco.webp",
+    "work": "Bolo de mandioca e nego bom, Mercado de Jacobina.jpg",
+    "author": "Pé de Licuri",
+    "source": "https://commons.wikimedia.org/wiki/File:Bolo_de_mandioca_e_nego_bom%2C_Mercado_de_Jacobina.jpg",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "cropped": true,
+    "referenceNote": "A foto mostra bolo de mandioca vendido na feira de Jacobina (BA). A receita do app leva coco fresco."
+  },
   "mini-sanduiches-de-pate-de-atum": {
     "image": "/assets/recipes/photos/mini-sanduiches-de-pate-de-atum.webp",
     "work": "Tuna sandwich.jpg",
