@@ -3,6 +3,7 @@ import { EmailAuthProvider, onIdTokenChanged, reauthenticateWithCredential, sign
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { getFirebaseServices, useFirebaseBackend } from './firebase';
 import { createClient } from '@/lib/supabase';
+import { decideAccess } from '@/lib/private-launch';
 
 export type LoginResult =
   | { kind: 'signed-in'; name: string }
@@ -49,7 +50,8 @@ export async function authenticateAccount(email: string, password: string, name?
   return {kind:'signed-in',name:typeof display === 'string' ? display : ''};
 }
 
-export function watchAccount(change: (id: string | null) => void, checking?: (id: string) => void) {
+export function watchAccount(change: (id: string | null) => void, checking?: (id: string) => void, onUnavailable?: () => void) {
+  const reportUnavailable = onUnavailable ?? (() => change(null));
   if (useFirebaseBackend) {
     const services = getFirebaseServices();
     if (services) {
@@ -58,12 +60,14 @@ export function watchAccount(change: (id: string | null) => void, checking?: (id
         const current = ++generation;
         if (!user) { change(null); return; }
         checking?.(user.uid);
-        const access = await getDocFromServer(doc(services.db, 'access', user.uid)).catch(() => null);
-        if (generation === current) change(access?.exists() ? user.uid : null);
-      }, () => { generation++; change(null); });
+        const access = await decideAccess(async () => (await getDocFromServer(doc(services.db, 'access', user.uid))).exists());
+        if (generation !== current) return;
+        if (access === 'unavailable') reportUnavailable();
+        else change(access === 'granted' ? user.uid : null);
+      }, () => { generation++; reportUnavailable(); });
       return () => { generation++; unsubscribe(); };
     }
-    change(null);
+    reportUnavailable();
     return () => {};
   }
   const client = createClient();

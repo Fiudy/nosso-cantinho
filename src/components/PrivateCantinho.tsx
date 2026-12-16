@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Cantinho } from '@/components/Cantinho';
+import { PrivateLaunchStatus } from '@/components/PrivateLaunchStatus';
 import { HydrationSetupForm } from '@/components/HydrationSetupForm';
 import { closeAccountSession, watchAccount } from '@/lib/backend/auth';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
@@ -12,7 +13,7 @@ import type { HydrationSetup } from '@/lib/hydration-setup';
 const hydrationSetupEnabled = useFirebaseBackend && process.env.NEXT_PUBLIC_HYDRATION_SETUP_ENABLED === 'true';
 
 type Access =
-  | { state: 'checking' | 'guest' }
+  | { state: 'checking' | 'guest' | 'unavailable' }
   | { state: 'error'; uid: string }
   | { state: 'ready'; uid: string; profile: HydrationSetup | null; previousGoal: number | null };
 
@@ -39,6 +40,9 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
     }, (uid) => {
       generation++;
       setAccess(old => old.state === 'ready' && old.uid === uid ? old : {state:'checking'});
+    }, () => {
+      generation++;
+      setAccess({state:'unavailable'});
     });
     return () => { generation++; stop(); };
   }, [retry]);
@@ -56,7 +60,13 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
     finally { setSigningOut(false); }
   }
 
-  if (signingOut) return <main id="conteudo" aria-busy="true" />;
+  function retryAccess() {
+    setSignOutError(false);
+    setAccess({state:'checking'});
+    setRetry(value => value + 1);
+  }
+
+  if (signingOut) return <PrivateLaunchStatus key="exit" mode="signing-out" />;
   if (access.state === 'ready' && hydrationSetupEnabled && (!access.profile || editing)) {
     const uid = access.uid;
     return <HydrationSetupForm key={uid} uid={uid} profile={access.profile} previousGoal={access.previousGoal}
@@ -67,13 +77,16 @@ export function PrivateCantinho({ pathname }: { pathname: string }) {
       }} />;
   }
   if (access.state === 'ready' && !editing) return <Cantinho key={access.uid} pathname={pathname} onSignOut={leave} signOutError={signOutError} />;
-  if (access.state !== 'error') return <main id="conteudo" aria-busy="true" />;
+  if (access.state === 'unavailable') return <PrivateLaunchStatus key="connection" mode="unavailable"
+    onRetry={retryAccess} onSignOut={() => void leave()} signOutError={signOutError} />;
+  if (access.state === 'guest') return <PrivateLaunchStatus key="guest" mode="redirecting" />;
+  if (access.state !== 'error') return <PrivateLaunchStatus key={retry} mode="checking" onRetry={retryAccess} />;
   return <main id="conteudo" className="nc-auth nc-auth-wait"><div className="nc-auth-panel">
     <p className="nc-eyebrow">NOSSO CANTINHO</p>
     <h1>Não conseguimos carregar sua configuração</h1>
     <>
       <p role="alert">Confira sua conexão e tente novamente. Seus registros não foram alterados.</p>
-      <button className="nc-primary" onClick={() => { setAccess({state:'checking'}); setRetry(v => v + 1); }}>Tentar novamente</button>
+      <button className="nc-primary" onClick={retryAccess}>Tentar novamente</button>
       <button type="button" disabled={signingOut} onClick={() => void leave()}>Sair da conta</button>
       {signOutError && <p role="alert">Não foi possível sair. Tente novamente.</p>}
     </>
