@@ -4,6 +4,33 @@ export type RecipePhoto = { image:string; work:string; author:string; source:str
 
 // Framing and the WebP conversion do not imply that the original photographer endorses our app.
 export const recipePhotos: Readonly<Record<string,RecipePhoto>> = {
+  "bolinho-de-arroz-e-couve-na-air-fryer": {
+    "image": "/assets/recipes/photos/bolinho-de-arroz-e-couve-na-air-fryer.webp",
+    "work": "Bolinho de arroz 01.jpg",
+    "author": "Sintegrity",
+    "source": "https://commons.wikimedia.org/wiki/File:Bolinho_de_arroz_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "referenceNote": "A foto mostra bolinhos de arroz tradicionais. A receita do app leva couve e usa a air fryer."
+  },
+  "pao-de-milho-caseiro-com-manteiga-de-ervas": {
+    "image": "/assets/recipes/photos/pao-de-milho-caseiro-com-manteiga-de-ervas.webp",
+    "work": "Broa portuguesa.jpg",
+    "author": "EcoTrilhaPortugalTours",
+    "source": "https://commons.wikimedia.org/wiki/File:Broa_portuguesa.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "referenceNote": "A foto mostra uma broa de milho portuguesa inteira. A receita do app rende pãezinhos e é servida com manteiga de ervas."
+  },
+  "caldo-de-ovos-e-pao-amanhecido": {
+    "image": "/assets/recipes/photos/caldo-de-ovos-e-pao-amanhecido.webp",
+    "work": "Sopa de Ajo.jpg",
+    "author": "Coralma*",
+    "source": "https://commons.wikimedia.org/wiki/File:Sopa_de_Ajo.jpg",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "referenceNote": "A foto mostra a sopa de alho espanhola com ovo. Para o nosso caldo leve com pão tostado, siga os ingredientes do app."
+  },
   "bolo-de-cafe-com-cacau-em-duas-canecas": {
     "image": "/assets/recipes/photos/bolo-de-cafe-com-cacau-em-duas-canecas.webp",
     "work": "Tassenkuchen .jpg",
