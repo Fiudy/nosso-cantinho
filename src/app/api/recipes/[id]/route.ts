@@ -1,4 +1,5 @@
 import { foodAccessError } from '@/lib/backend/food-request';
+import { youtubeVideoId } from '@/lib/recipe-videos';
 import { NextRequest, NextResponse } from 'next/server';
 
 type MealDetail = {
@@ -9,6 +10,7 @@ type MealDetail = {
   strArea: string | null;
   strInstructions: string | null;
   strSource: string | null;
+  strYoutube?: string | null;
   [key: `strIngredient${number}` | `strMeasure${number}`]: string | null | undefined;
 };
 
@@ -44,6 +46,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       cuisine: meal.strArea,
       instructions: meal.strInstructions,
       ingredients,
+      videoId: youtubeVideoId(meal.strYoutube),
       source: 'TheMealDB',
       sourceUrl: meal.strSource || `https://www.themealdb.com/meal/${meal.idMeal}`,
     });
