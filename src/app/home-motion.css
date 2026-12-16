@@ -1,0 +1,31 @@
+/* Animate the existing breakfast artwork and agenda, not the navigation or controls. */
+@media (prefers-reduced-motion: no-preference) {
+  .nc-home-hero .nc-hero-art {
+    transform-origin: right bottom;
+    animation: nc-home-art-arrive 540ms cubic-bezier(.18,.72,.24,1) both;
+  }
+
+  .nc-home-flow > .nc-home-motion-beat {
+    animation: nc-home-section-arrive 410ms cubic-bezier(.18,.72,.24,1) both;
+  }
+
+  .nc-home-flow > .nc-home-motion-beat:nth-child(2) { animation-delay: 65ms; }
+  .nc-home-flow > .nc-home-motion-beat:nth-child(3) { animation-delay: 120ms; }
+
+  /* Do not move a section under someone tabbing through it during arrival. */
+  .nc-home-flow > .nc-home-motion-beat:focus-within { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-home-flow .brief-meter i { transition: none; }
+}
+
+@keyframes nc-home-art-arrive {
+  from { transform: translateX(10px) scale(.97); opacity: .74; }
+  to { transform: translateX(0) scale(1); opacity: .96; }
+}
+
+@keyframes nc-home-section-arrive {
+  from { transform: translateY(12px); }
+  to { transform: translateY(0); }
+}

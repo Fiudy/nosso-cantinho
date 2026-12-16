@@ -9,6 +9,7 @@ import './rotina-motion.css';
 import './extra.css';
 import './couple-polish.css';
 import './route-motion.css';
+import './home-motion.css';
 import './cantinho-select.css';
 
 export const metadata: Metadata = {

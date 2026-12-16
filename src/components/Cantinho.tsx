@@ -218,10 +218,10 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
       <div className="nc-route-stage" key={pathname}>
       {extraPage && <ExtraScreen key={extraPage} path={extraPage} hydration={hydration} onCelebrate={celebrateAction} />}
       {!extraPage && tab === 'home' && <>
-        <header className="nc-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
-        <div className="brief-body">
-          <section><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
-          <section className="nc-catalog" aria-labelledby="catalog-title">
+        <header className="nc-hero nc-home-hero"><div className="nc-hero-copy"><Art name="app-icon" width={42} height={42} /><span>Nosso Cantinho</span><h1>Bom dia, casal!</h1><p>Vida saudável a dois.</p></div><Art name="hero-couple" width={577} height={342} className="nc-hero-art" /><Link aria-label="Abrir notificações" href="/notificacoes"><BrandIcon name="bell" size={30} /></Link></header>
+        <div className="brief-body nc-home-flow">
+          <section className="nc-home-motion-beat"><button className="brief-section-title" onClick={() => go('water')}><Droplet /><h2>Hidratação hoje</h2><ChevronRight /></button>{hydrationCards()}</section>
+          <section className="nc-catalog nc-home-motion-beat" aria-labelledby="catalog-title">
             <Link className="brief-section-title rose" href="/receitas"><BrandIcon name="recipes" size={26} /><h2 id="catalog-title">Ideias de hoje</h2><ChevronRight /></Link>
             <div className="nc-catalog-grid">{featuredRecipes.map(recipe => { const photo = recipePhoto(recipe.title); return (
               <Link className="nc-catalog-card" href={'/receitas/' + recipeSlug(recipe.title)} key={recipe.title}>
@@ -232,7 +232,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
             <Link href="/receitas" className="nc-taco-link">Ver as {recipes.length} receitas do nosso catálogo <ChevronRight size={17} /></Link>
             <Link href="/alimentos?fonte=taco" className="nc-taco-link"><BrandIcon name="habits" size={24} />Explorar alimentos brasileiros na TACO<ChevronRight size={17} /></Link>
           </section>
-          <section><Link className="brief-section-title" href="/agua/historico"><ChartNoAxesColumnIncreasing /><h2>Seu progresso de água</h2><ChevronRight /></Link>
+          <section className="nc-home-motion-beat"><Link className="brief-section-title" href="/agua/historico"><ChartNoAxesColumnIncreasing /><h2>Seu progresso de água</h2><ChevronRight /></Link>
             <button className="brief-summary" onClick={() => go('water')}><span className="brief-leaf"><Leaf size={23} /></span><span><b>Sua meta de água</b>{realWater && <span className="brief-meter"><i style={{ width: Math.min(100, waterPercent) + '%' }} /></span>}</span><strong>{realWater ? waterPercent + '%' : waterLabel}</strong></button>
           </section>
           <RecipeShortcuts />
