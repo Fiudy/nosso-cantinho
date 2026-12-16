@@ -119,3 +119,7 @@
 .nc-recipe-credit-figure .nc-recipe-real-photo{max-height:350px;border-radius:17px}
 .nc-recipe-credit-figure figcaption{text-align:left;line-height:1.5;overflow-wrap:anywhere}
 .nc-recipe-credit-figure a{color:#6a1737;text-decoration:underline;text-underline-offset:2px}
+
+.nc-pair-dashboard .nc-extra-row { justify-content: flex-start; }
+.nc-pair-dashboard .nc-extra-row > svg:last-child { margin-inline-start: auto; }
+.nc-pair-dashboard .brief-water-card { min-width: 0; margin: 0; text-align: start; }
