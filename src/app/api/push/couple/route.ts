@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authorizedUid, pushService, registerDevice, remindPartner, removeDevice } from '@/lib/backend/couple-push-server';
-import { safeEndpoint, validateDevice } from '@/lib/couple-push-policy';
+import { parseCouplePushKind, safeEndpoint, validateDevice } from '@/lib/couple-push-policy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,8 +62,9 @@ export function DELETE(request: Request) {
 
 export function POST(request: Request) {
   return attempt(request,async (service,uid)=>{
-    const result=await remindPartner(service,uid);
-    if(result.kind==='cooldown') return response(result.kind,429,{seconds:result.seconds});
+    const kind=request.body === null ? 'water' : parseCouplePushKind(await payload(request));
+    if (!kind) return response('invalid-kind',400);
+    const result=await remindPartner(service,uid,kind);
     return response(result.kind,result.kind==='sent' ? 200 : result.kind==='send-failed' ? 502 : 409);
   });
 }

@@ -49,8 +49,8 @@ export function FirebaseCouple({hydration}: {hydration: ReturnType<typeof useHyd
           </Link>
           <PartnerWaterCard day={hydration.day} avatar={<BrandIcon name="heart" size={35} />} />
         </div>
-        <CoupleWaterReminder key={uid} uid={uid} />
       </section>}
+      <CoupleWaterReminder key={uid} uid={uid} />
       <section className="nc-extra-card nc-pair-dashboard" aria-labelledby="pair-routine-title">
         <h2 id="pair-routine-title"><HeartHandshake size={22} /> Rotina em dupla</h2>
         <Link className="nc-extra-row" href="/planejamento"><CalendarDays size={19} /><b>Planejar refeições</b><ChevronRight size={18} /></Link>

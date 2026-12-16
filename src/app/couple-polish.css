@@ -124,8 +124,22 @@
 .nc-pair-dashboard .nc-extra-row > svg:last-child { margin-inline-start: auto; }
 .nc-pair-dashboard .brief-water-card { min-width: 0; margin: 0; text-align: start; }
 
-.nc-pair-reminder { display:grid; gap:6px; align-items:start; margin-top:4px; }
-.nc-pair-reminder .nc-primary { width:100%; gap:8px; text-align:center; }
-.nc-pair-reminder .nc-primary svg { flex:none; }
-.nc-pair-reminder-settings { justify-self:center; min-height:44px; border:0; background:transparent; color:var(--nc-wine); font:inherit; font-weight:800; text-decoration:underline; text-underline-offset:3px; }
-.nc-pair-reminder p { margin:0; }
+.nc-pair-reminder.nc-extra-card { display:grid; gap:13px; margin:0; padding:clamp(13px,4vw,22px); background:#fff8f4; border:1px solid #ebcfc5; }
+.nc-pair-reminder-heading { display:grid; gap:3px; }
+.nc-pair-reminder-heading>span { color:#782c48; font-size:.72rem; font-weight:850; letter-spacing:.13em; }
+.nc-pair-reminder-heading>h2 { margin:0; }
+.nc-pair-reminder p { margin:0; color:#654450; }
+.nc-pair-reminder-actions { display:grid; gap:8px; }
+.nc-pair-push-action { display:grid; grid-template-columns:40px minmax(0,1fr) 17px; align-items:center; gap:10px; width:100%; min-height:64px; padding:8px 10px; border:1px solid #eac6ce; border-radius:14px; background:#fce8ed; color:#752745; font:inherit; text-align:left; cursor:pointer; }
+.nc-pair-push-action[data-kind=water] { background:#edf6f5; border-color:#c9dfda; color:#285751; }
+.nc-pair-push-icon { display:grid; place-items:center; background:#fff; color:inherit; border-radius:11px; min-height:40px; }
+.nc-pair-push-action strong,.nc-pair-push-action small { display:block; line-height:1.35; }
+.nc-pair-push-action small { color:inherit; font-size:.82rem; }
+.nc-pair-push-action:enabled:hover { filter:brightness(.97); }
+.nc-pair-push-action:is(:focus-visible),.nc-pair-reminder-settings:is(:focus-visible) { outline:2px solid #752745; outline-offset:2px; }
+.nc-pair-push-action:disabled,.nc-pair-reminder-settings:disabled { cursor:progress; }
+.nc-pair-reminder-settings { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px; border:0; background:transparent; color:#782c48; font:inherit; font-size:.88rem; font-weight:800; cursor:pointer; text-align:center; }
+.nc-pair-reminder-settings svg { flex:none; }
+.nc-pair-reminder .nc-pair-push-status { padding:8px 11px; border-radius:9px; background:#e8f3e8; color:#254c32; }
+.nc-pair-reminder .nc-pair-push-status[data-error=true] { background:#fbe3e9; color:#752745; }
+@media(min-width:620px) { .nc-pair-reminder-actions:has(>button:nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)); } }

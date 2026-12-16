@@ -1,9 +1,9 @@
-import { createECDH, createHash } from 'node:crypto';
+import { createECDH, createHash, randomUUID } from 'node:crypto';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import webpush from 'web-push';
-import { COUPLE_PUSH_PAYLOAD, otherMember, remainingCooldown, validateDevice } from '@/lib/couple-push-policy';
+import { couplePushPayload, otherMember, validateDevice, type CouplePushKind } from '@/lib/couple-push-policy';
 
 const devicesCollection = 'privateCouplePushDevices';
 const appName = 'nosso-cantinho-couple-push';
@@ -61,7 +61,7 @@ export async function removeDevice({db}: Service, uid: string, endpoint: string)
   });
 }
 
-export async function remindPartner({db,vapidDetails}: Service, uid: string) {
+export async function remindPartner({db,vapidDetails}: Service, uid: string, kind: CouplePushKind) {
   const devices = db.collection(devicesCollection);
   const selection = await db.runTransaction(async tx => {
     const mine = await tx.get(db.collection('memberships').doc(uid));
@@ -78,24 +78,20 @@ export async function remindPartner({db,vapidDetails}: Service, uid: string) {
       tx.get(db.collection('access').doc(uid)),
     ]);
     if (!ownAccess.exists || !partnerAccess.exists || membership.data()?.spaceId !== id) return {kind:'unpaired'} as const;
-    const limit = spaceRef.collection('privateWaterPushCooldown').doc(uid);
-    const last = (await tx.get(limit)).data()?.sentAt;
-    const now = Date.now();
-    const seconds = remainingCooldown(typeof last === 'number' ? last : null,now);
-    if (seconds > 0) return {kind:'cooldown',seconds} as const;
     const subscriptions = await tx.get(devices.where('uid','==',partner).limit(maxDevices));
     const recipients = subscriptions.docs.flatMap(row => {
       const device = validateDevice(row.data());
       return device ? [{device,row}] : [];
     });
     if (!recipients.length) return {kind:'no-device'} as const;
-    tx.set(limit,{sentAt:now});
     return {kind:'accepted',recipients} as const;
   });
   if (selection.kind!=='accepted') return selection;
+  // Independent manual sends each get a distinct display tag.
+  const payload = JSON.stringify(couplePushPayload(kind,randomUUID()));
   const delivery = await Promise.allSettled(selection.recipients.map(async ({device,row})=>{
     try {
-      await webpush.sendNotification(device,JSON.stringify(COUPLE_PUSH_PAYLOAD),{vapidDetails,TTL:600,timeout:6000});
+      await webpush.sendNotification(device,payload,{vapidDetails,TTL:600,timeout:6000,urgency:'normal'});
     } catch(error) {
       const status = (error as {statusCode?: number})?.statusCode;
       if ((status===404 || status===410) && row.updateTime) {
