@@ -123,3 +123,9 @@
 .nc-pair-dashboard .nc-extra-row { justify-content: flex-start; }
 .nc-pair-dashboard .nc-extra-row > svg:last-child { margin-inline-start: auto; }
 .nc-pair-dashboard .brief-water-card { min-width: 0; margin: 0; text-align: start; }
+
+.nc-pair-reminder { display:grid; gap:6px; align-items:start; margin-top:4px; }
+.nc-pair-reminder .nc-primary { width:100%; gap:8px; text-align:center; }
+.nc-pair-reminder .nc-primary svg { flex:none; }
+.nc-pair-reminder-settings { justify-self:center; min-height:44px; border:0; background:transparent; color:var(--nc-wine); font:inherit; font-weight:800; text-decoration:underline; text-underline-offset:3px; }
+.nc-pair-reminder p { margin:0; }
