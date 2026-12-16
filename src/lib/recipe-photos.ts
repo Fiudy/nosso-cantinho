@@ -4,6 +4,34 @@ export type RecipePhoto = { image:string; work:string; author:string; source:str
 
 // Framing and the WebP conversion do not imply that the original photographer endorses our app.
 export const recipePhotos: Readonly<Record<string,RecipePhoto>> = {
+  "bolo-de-cafe-com-cacau-em-duas-canecas": {
+    "image": "/assets/recipes/photos/bolo-de-cafe-com-cacau-em-duas-canecas.webp",
+    "work": "Tassenkuchen .jpg",
+    "author": "Mimschka",
+    "source": "https://commons.wikimedia.org/wiki/File:Tassenkuchen_.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "referenceNote": "A foto mostra um bolo de chocolate na caneca. A receita do app leva café coado e rende duas porções."
+  },
+  "costelinha-de-porco-com-canjiquinha-e-agriao": {
+    "image": "/assets/recipes/photos/costelinha-de-porco-com-canjiquinha-e-agriao.webp",
+    "work": "Canjiquinha em Coronel Fabriciano MG.JPG",
+    "author": "HVL",
+    "source": "https://commons.wikimedia.org/wiki/File:Canjiquinha_em_Coronel_Fabriciano_MG.JPG",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "referenceNote": "A foto mostra a canjiquinha servida em Coronel Fabriciano (MG), sem identificação da carne ou do acompanhamento. Para a versão com costelinha e agrião, siga a receita do app."
+  },
+  "pure-de-mandioquinha-com-iscas-de-figado-e-cebola": {
+    "image": "/assets/recipes/photos/pure-de-mandioquinha-com-iscas-de-figado-e-cebola.webp",
+    "work": "Liver and Onions at the Rathauskeller.jpg",
+    "author": "Much Ramblings",
+    "source": "https://commons.wikimedia.org/wiki/File:Liver_and_Onions_at_the_Rathauskeller.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "referenceNote": "A foto mostra fígado acebolado com bacon e purê de batata. A versão do app não leva bacon e usa mandioquinha no purê.",
+    "cropped": true
+  },
   "broinhas-de-fuba-com-erva-doce": {
     "image": "/assets/recipes/photos/broinhas-de-fuba-com-erva-doce.webp",
     "work": "Broa de Fubá @ SL Café (6879095574).jpg",

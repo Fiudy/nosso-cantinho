@@ -10,7 +10,7 @@ Valide com `node --test tests/house-recipes.test.mjs tests/recipe-catalog-ui.tes
 
 ## Fotografias reais
 
-130 das 178 receitas locais têm fotografias reais de referência, publicadas pelo Wikimedia Commons com créditos e licença individuais. As fotografias de variações do prato são identificadas no detalhe. Os créditos, a licença e as adaptações ficam em `src/lib/recipe-photos.ts`. Nas 48 receitas sem foto compatível e reutilizável confirmada, o app ainda exibe a ilustração identificada, sem apresentar um prato diferente como se fosse o da receita.
+133 das 178 receitas locais têm fotografias reais de referência, publicadas pelo Wikimedia Commons com créditos e licença individuais. As fotografias de variações do prato são identificadas no detalhe. Os créditos, a licença e as adaptações ficam em `src/lib/recipe-photos.ts`. Nas 45 receitas sem foto compatível e reutilizável confirmada, o app ainda exibe a ilustração identificada, sem apresentar um prato diferente como se fosse o da receita.
 
 ## Vídeos de preparo
 
@@ -27,7 +27,6 @@ Valide com `node --test tests/house-recipes.test.mjs tests/recipe-catalog-ui.tes
 - Creme de cupuaçu com crocante de castanha
 - Curau salgado no copo com alho-poró
 - Ovo cozido com farofinha de biju e acerola ao lado
-- Bolo de café com cacau em duas canecas
 - Caldo de ovos e pão amanhecido
 - Castanhas e frutas sobre creme de leite em pó tostado
 - Frango com abóbora e ora-pro-nóbis
@@ -38,13 +37,11 @@ Valide com `node --test tests/house-recipes.test.mjs tests/recipe-catalog-ui.tes
 - Bobó rápido de cogumelos e aipim
 - Vatapá de legumes com castanha-de-caju
 - Farofa úmida de banana-da-terra com feijão-manteiguinha
-- Costelinha de porco com canjiquinha e agrião
 - Frango ensopado com maxixe e milho
 - Cuscuz de milho com carne desfiada e abobrinha
 - Salada de palmito, milho e feijão-branco
 - Arroz caipira de porco e repolho
 - Berinjela de forno com feijão-preto e tomate
-- Purê de mandioquinha com iscas de fígado e cebola
 - Escondidinho de mandioquinha com alho-poró
 - Jiló dourado com frango e requeijão no pão
 - Salada de feijão manteiguinha com pepino e castanha
