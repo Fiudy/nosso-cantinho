@@ -1,0 +1,25 @@
+@media (prefers-reduced-motion: no-preference) {
+  /* A catalog page may contain dozens of cards. Only lead the eye through the first four. */
+  .nc-recipe-motion > article:nth-child(-n+4) {
+    animation: nc-recipe-row-arrive 300ms cubic-bezier(.18,.72,.24,1) both;
+  }
+  .nc-recipe-motion > article:nth-child(2) { animation-delay: 30ms; }
+  .nc-recipe-motion > article:nth-child(3) { animation-delay: 60ms; }
+  .nc-recipe-motion > article:nth-child(4) { animation-delay: 90ms; }
+  .nc-recipe-motion > article:focus-within { animation: none; }
+
+  .nc-recipe-panel {
+    animation: nc-recipe-panel-arrive 240ms cubic-bezier(.18,.72,.24,1);
+  }
+  .nc-recipe-panel:focus-within { animation: none; }
+}
+
+@keyframes nc-recipe-row-arrive {
+  from { transform: translateY(9px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes nc-recipe-panel-arrive {
+  from { transform: translateY(6px); }
+  to { transform: translateY(0); }
+}
