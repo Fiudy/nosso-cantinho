@@ -33,7 +33,7 @@ export function ExtraScreen({path, hydration, onCelebrate}: {path: ExtraPage; hy
       <Link href={info.back} aria-label="Voltar"><ArrowLeft size={22} /></Link>
       <h1><BrandIcon name={info.icon} />{info.title}</h1><span />
     </header>
-    <div className={`brief-body nc-extra-body${path === '/alimentos' ? ' nc-nutrition-page' : ''}`}>
+    <div className={`brief-body nc-extra-body${path === '/alimentos' ? ' nc-nutrition-page' : ''}${path === '/casal' || path === '/casal/progresso' ? ' nc-pair-motion' : ''}`}>
       <div className="nc-extra-hero">
         <div><p className="nc-eyebrow">{info.kicker}</p><h2>{info.summary}</h2></div>
         <Image src={`/assets/brief/${info.illustration}.webp`} width={152} height={120} alt="" />

@@ -135,10 +135,14 @@ export function FirebaseProgress() {
   if (!uid) return <Link className="nc-primary" href="/login">Entrar na minha conta</Link>;
   if (!id) return <Link className="nc-primary" href="/casal">Conectar os dois perfis</Link>;
   if (shopping?.id!==id || meals?.id!==id) return <p role="status">Carregando a rotina da semana…</p>;
+  const purchases = shoppingProgress(shopping.rows);
   return <section className="nc-extra-card">
     <h2><CheckCircle2 size={20}/> Esta semana, em conjunto</h2>
     <Link className="nc-extra-row" href="/planejamento"><b>Refeições planejadas</b><strong>{meals.rows.length}</strong></Link>
-    <Link className="nc-extra-row" href="/compras"><b>Itens comprados</b><strong>{shopping.rows.filter(row=>row.checked).length}/{shopping.rows.length}</strong></Link>
+    <Link className="nc-extra-row nc-pair-shopping" href="/compras">
+      <b>Itens comprados</b><strong>{purchases.checked}/{purchases.total}</strong>
+      {purchases.total > 0 && <span className="nc-pair-progress" aria-hidden="true"><span style={{width: (purchases.ratio * 100) + '%'}} /></span>}
+    </Link>
     <p>{coupleWaterEnabled ? 'O total de água de hoje aparece no Início. Os registros detalhados ficam individuais.' : 'Os registros de água continuam individuais.'}</p>
   </section>;
 }

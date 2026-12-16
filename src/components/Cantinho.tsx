@@ -311,7 +311,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
           <Link className="brief-setting" href="/perfil">Voltar ao perfil<ChevronRight /></Link>
         </div>
       </> : <>
-        {titlebar('Perfil e preferências', 'profile')}<div className="brief-body brief-profile">
+        {titlebar('Perfil e preferências', 'profile')}<div className="brief-body brief-profile nc-main-profile">
           <div className="nc-sub-hero"><Art name="couple" width={143} height={111} /><div><h2>O cantinho de vocês</h2><p>Contas individuais. Um espaço para cuidar da rotina a dois.</p></div></div>
           <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Notificações</b><small>Gerencie lembretes neste aparelho</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/preferencias"><BrandIcon name="habits" /><span><b>Preferências alimentares</b><small>Estilo, restrições e ingredientes</small></span><ChevronRight /></Link>
