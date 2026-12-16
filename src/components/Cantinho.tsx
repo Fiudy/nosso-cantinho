@@ -28,6 +28,8 @@ import { briefRecipes } from '@/lib/brief-recipes';
 import { RecipeArtwork } from '@/components/RecipeArtwork';
 import { RecipePhoto } from '@/components/RecipePhoto';
 import { recipePhoto } from '@/lib/recipe-photos';
+import { RecipeVideo } from '@/components/RecipeVideo';
+import { recipeVideo } from '@/lib/recipe-videos';
 import { catalogMatches, dailyRecipePicks, dedupeExternalRecipes, MEAL_CATEGORIES, mixRecipeCategories, recipeCategory, scaledIngredient } from '@/lib/recipe-catalog-ui';
 import type { CatalogFilter, MealCategory } from '@/lib/recipe-catalog-ui';
 
@@ -39,7 +41,7 @@ function AtlasPhoto({ image, className = '' }: {image:string; className?:string}
   return <div aria-hidden="true" className={'nc-recipe-atlas ' + className} data-food={image.slice(6)} />;
 }
 const recipeKey = (recipe: Recipe) => recipe.id ? 'meal-' + recipe.id : recipeSlug(recipe.title);
-type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string; mealCategory?:MealCategory; prepMinutes?:number; servings?:number };
+type Recipe = { unavailable?: boolean; title: string; time: string; tag: string; kcal: number; image: string; description: string; ingredients?: string[]; steps?: string[]; id?: string; sourceUrl?: string; videoId?: string; mealCategory?:MealCategory; prepMinutes?:number; servings?:number };
 const volume = (ml: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(ml / 1000);
 const art = (name: string) => '/assets/brief/' + name + '.webp';
 const navigation: { id: Tab; label: string; icon: BrandIconName }[] = [
@@ -158,6 +160,9 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
     return [...new Set([...withPhotos,...dailyRecipePicks(recipes,hydration.day)])].slice(0,4);
   }, [hydration.day]);
   const selectedPhoto = selected && !selected.id ? recipePhoto(selected.title) : undefined;
+  const selectedVideo = selected && (selected.id
+    ? selected.videoId && { id: selected.videoId, title: selected.title, channel: '' }
+    : recipeVideo(selected.title));
   const baseServings = selected?.servings ?? (selected && !selected.id ? 2 : null);
   useEffect(() => {
     setApiRecipes([]);
@@ -185,12 +190,12 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
     fetchFood('/api/recipes/' + encodeURIComponent(externalId), { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error('Não foi possível carregar esta receita agora.');
-        const recipe = await response.json() as { title: string; image: string | null; category: string | null; instructions: string | null; ingredients: { ingredient: string; measure: string | null }[]; sourceUrl?: string };
+        const recipe = await response.json() as { title: string; image: string | null; category: string | null; instructions: string | null; ingredients: { ingredient: string; measure: string | null }[]; sourceUrl?: string; videoId?: string };
         setExternal({
           id: externalId, title: recipe.title, image: recipe.image ?? '', tag: recipe.category ?? 'Receita', time: 'Consulte o preparo', kcal: 0, description: 'Receita encontrada no TheMealDB.',
           ingredients: recipe.ingredients.map(({ ingredient, measure }) => [measure, ingredient].filter(Boolean).join(' ')),
           steps: recipe.instructions?.split(/\r?\n/).map((text) => text.trim()).filter(Boolean),
-          sourceUrl: recipe.sourceUrl,
+          sourceUrl: recipe.sourceUrl, videoId: recipe.videoId,
         });
       }).catch((error) => { if (!controller.signal.aborted) setDetailError(error instanceof Error ? error.message : 'Receita indisponível.'); })
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
@@ -252,7 +257,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
           {detailTab === 'Resumo' && <div className="brief-detail-copy nc-recipe-panel"><p>{selected.description}</p><h3>Informação nutricional</h3><p>{selected.kcal > 0 ? `${selected.kcal} kcal por porção` : 'Esta receita não tem valores nutricionais publicados.'}</p>{selected.id && <p>Receita fornecida por TheMealDB.</p>}</div>}
           {detailTab === 'Ingredientes' && <div className="brief-detail-copy nc-recipe-panel">{selected.ingredients ? <><p>{baseServings ? `Ingredientes para ${portions} ${portions===1?'porção':'porções'}.` : 'Medidas originais da fonte. O rendimento não foi informado.'}</p>
             {baseServings && portions !== baseServings && <p>As medidas numéricas foram ajustadas. Temperos a gosto e intervalos permanecem como no original.</p>}<ul>{selected.ingredients.map((item) => <li key={item}>{baseServings ? scaledIngredient(item,portions,baseServings) : item}</li>)}</ul>{!selected.id && <Link className="nc-taco-link" href="/alimentos?fonte=taco">Consultar ingredientes na TACO<ChevronRight size={17}/></Link>}</> : <p>Ingredientes não disponíveis nesta sugestão.</p>}</div>}
-          {detailTab === 'Preparo' && <div className="brief-detail-copy nc-recipe-panel brief-recipe-prep"><Art name="cooking" width={125} height={105} />{baseServings && portions !== baseServings && <p>O preparo original rende {baseServings} porções; use as medidas ajustadas da aba Ingredientes.</p>}{selected.steps ? <ol>{selected.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p>Modo de preparo não disponível nesta sugestão.</p>}</div>}
+          {detailTab === 'Preparo' && <div className="brief-detail-copy nc-recipe-panel brief-recipe-prep"><Art name="cooking" width={125} height={105} />{baseServings && portions !== baseServings && <p>O preparo original rende {baseServings} porções; use as medidas ajustadas da aba Ingredientes.</p>}{selected.steps ? <ol>{selected.steps.map((step) => <li key={step}>{step}</li>)}</ol> : <p>Modo de preparo não disponível nesta sugestão.</p>}{selectedVideo && <RecipeVideo key={selectedVideo.id} video={selectedVideo} />}</div>}
           <div className="brief-detail-cta"><button disabled={hydration.loading || favorites.saving || favorites.loading} onClick={() => toggleSaved(selected)}><Bookmark size={18} fill={isSaved(recipeKey(selected),selected.title) ? 'currentColor' : 'none'} />{isSaved(recipeKey(selected),selected.title) ? 'Salva' : 'Salvar'}</button><button onClick={() => setDetailTab('Preparo')}><ChefHat size={18} /> Cozinhar agora</button></div>
         </div>
       </> : <>
