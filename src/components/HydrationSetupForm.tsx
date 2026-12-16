@@ -56,7 +56,7 @@ export function HydrationSetupForm({ uid, profile, previousGoal, editing, signin
           <label>Peso (kg)<input required inputMode="decimal" maxLength={7} placeholder="Ex.: 70,5" value={weight} onChange={e => setWeight(e.target.value)} /></label>
           <label>Altura (cm)<input required inputMode="numeric" type="number" min={100} max={250} step={1} placeholder="Ex.: 170" value={height} onChange={e => setHeight(e.target.value)} /></label>
         </div>
-        <div className="nc-setup-estimate" aria-live="polite"><Droplet size={22} aria-hidden="true" /><div>
+        <div className="nc-setup-estimate" data-estimate-ready={estimate !== null} aria-live="polite"><Droplet size={22} aria-hidden="true" /><div>
           <strong>{estimate !== null ? 'Estimativa inicial: ' + format(estimate) + ' L por dia' : 'Sua meta é ajustável'}</strong>
           <p>{estimate === null && grams !== null ? 'Para este peso, escolha uma meta manual em vez de extrapolar a estimativa.' : 'A estimativa usa o peso. A altura fica registrada no seu perfil, mas não muda o cálculo.'}</p>
           {estimate !== null && manual && <button type="button" className="nc-setup-link" onClick={() => setManual(false)}>Usar esta estimativa</button>}

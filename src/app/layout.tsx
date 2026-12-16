@@ -11,6 +11,7 @@ import './couple-polish.css';
 import './route-motion.css';
 import './home-motion.css';
 import './recipe-motion.css';
+import './couple-profile-motion.css';
 import './cantinho-select.css';
 
 export const metadata: Metadata = {
