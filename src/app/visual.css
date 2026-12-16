@@ -103,3 +103,6 @@ a{color:inherit}
 .nc-atlas-detail{margin:0;width:min(100%,560px);align-self:center}
 .nc-atlas-detail .nc-recipe-atlas{border-radius:16px}
 .nc-atlas-detail figcaption{margin-top:4px;text-align:right;color:#6c4b48;font-size:12px}
+
+.nc-private-launch .nc-auth-panel { width: min(100%, 460px); justify-self: center; }
+.nc-private-launch .nc-auth-panel .nc-primary { margin-top: 12px; }
