@@ -4,15 +4,17 @@ import { CantinhoSelect } from '@/components/CantinhoSelect';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Copy, HeartHandshake, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronRight, Copy, Droplet, HeartHandshake, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useSpace } from '@/hooks/useSpace';
-import { coupleWaterEnabled } from '@/components/PartnerWaterCard';
+import { coupleWaterEnabled, PartnerWaterCard } from '@/components/PartnerWaterCard';
+import { BrandIcon } from '@/components/BrandIcon';
+import type { useHydration } from '@/hooks/useHydration';
 import { addShopping, changeShopping, createSpace, removeShopping, shoppingCategories, acceptInvite, watchMeals, watchShopping } from '@/lib/backend/household';
 import type { Category, Meal, ShoppingItem } from '@/lib/backend/household';
-import { localDay, weekDays } from '@/lib/calendar';
+import { formatLitres, localDay, weekDays } from '@/lib/calendar';
 import { shoppingProgress } from '@/lib/rotina-motion';
 
-export function FirebaseCouple() {
+export function FirebaseCouple({hydration}: {hydration: ReturnType<typeof useHydration>}) {
   const {uid,space,error,loading}=useSpace();
   const [invalid,setInvalid]=useState('');
   const [busy,setBusy]=useState(false);
@@ -32,9 +34,32 @@ export function FirebaseCouple() {
   if (loading) return <p className="nc-extra-note" role="status">Carregando seu espaço…</p>;
   if (error) return <p className="nc-extra-note" role="status">Não foi possível carregar o espaço. Atualize e tente de novo.</p>;
   if (!uid) return <Link className="nc-primary" href="/login">Entrar para conectar os perfis</Link>;
+  if (space?.partner) {
+    const own = hydration.userId !== uid || hydration.loading ? 'Carregando…'
+      : hydration.readError ? 'Não foi possível consultar'
+      : hydration.totalMl === 0 ? 'Sem registros hoje' : formatLitres(hydration.totalMl) + ' L';
+    return <>
+      {coupleWaterEnabled && <section className="nc-extra-card nc-pair-dashboard" aria-labelledby="pair-water-title">
+        <h2 id="pair-water-title"><Droplet size={22} /> Água de hoje</h2>
+        <div className="brief-pair">
+          <Link href="/agua" className="brief-water-card"><BrandIcon name="water" size={35} />
+            <span className="nc-pair-copy"><b>Você</b><strong className="nc-pair-value" aria-live="polite">{own}</strong></span>
+            <small className="brief-private-caption">Registrar água</small>
+          </Link>
+          <PartnerWaterCard day={hydration.day} avatar={<BrandIcon name="heart" size={35} />} />
+        </div>
+      </section>}
+      <section className="nc-extra-card nc-pair-dashboard" aria-labelledby="pair-routine-title">
+        <h2 id="pair-routine-title"><HeartHandshake size={22} /> Rotina em dupla</h2>
+        <Link className="nc-extra-row" href="/planejamento"><CalendarDays size={19} /><b>Planejar refeições</b><ChevronRight size={18} /></Link>
+        <Link className="nc-extra-row" href="/compras"><ShoppingBasket size={19} /><b>Abrir lista de compras</b><ChevronRight size={18} /></Link>
+        <Link className="nc-extra-row" href="/casal/progresso"><CheckCircle2 size={19} /><b>Ver progresso da semana</b><ChevronRight size={18} /></Link>
+      </section>
+    </>;
+  }
   return <section className="nc-extra-card">
     {space ? <>
-      <h2><HeartHandshake size={22}/>{space.partner ? 'Os dois perfis estão conectados' : 'Convide seu par'}</h2>
+      <h2><HeartHandshake size={22}/>Convide seu par</h2>
       {coupleWaterEnabled && <p>Depois de conectar, vocês veem quanto cada um bebeu hoje. Peso, altura, meta e histórico ficam na conta de cada pessoa.</p>}
       {!space.partner && space.owner===uid && <>
         <p>O convite é de uso único e expira em até 24 horas.</p>

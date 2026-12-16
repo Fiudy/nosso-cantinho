@@ -1,4 +1,5 @@
 'use client';
+import { coupleHref } from '@/lib/couple-navigation';
 import { fetchFood } from '@/lib/backend/food-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -208,7 +209,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
       <BrandIcon name="water" size={35} /><span><b>Você</b><strong>{waterLabel}{realWater && water > 0 ? <small> / {volume(hydration.goalMl)} L</small> : null}</strong></span>
       {realWater && <><div className="brief-meter"><i style={{ width: Math.min(100, waterPercent) + '%' }} /></div><small className="brief-percent">{waterPercent}%</small></>}
     </button>
-    <PartnerWaterCard day={hydration.day} avatar={<Avatar person="couple" size={35} />} />
+    <PartnerWaterCard origin={tab === 'water' ? 'agua' : 'inicio'} day={hydration.day} avatar={<Avatar person="couple" size={35} />} />
   </div>;
   const titlebar = (title: string, icon: BrandIconName, trailing?: React.ReactNode) => <header className="brief-top nc-top"><Link aria-label="Voltar ao início" href="/"><Art name="app-icon" width={34} height={34} /></Link><h1><BrandIcon name={icon} size={27} />{title}</h1><div className="brief-top-action">{trailing}</div></header>;
   return <main className="app-shell brief-shell nc-shell" id="conteudo">
@@ -316,7 +317,7 @@ export function Cantinho({ pathname, onSignOut, signOutError }: { pathname: stri
           <Link className="brief-setting" href="/notificacoes"><BrandIcon name="bell" /><span><b>Notificações</b><small>Gerencie lembretes neste aparelho</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/preferencias"><BrandIcon name="habits" /><span><b>Preferências alimentares</b><small>Estilo, restrições e ingredientes</small></span><ChevronRight /></Link>
           <Link className="brief-setting" href="/favoritos"><BrandIcon name="heart" /><span><b>Receitas favoritas</b><small>{useFirebaseBackend ? 'Salvas na sua conta' : 'Salvas neste navegador'}</small></span><ChevronRight /></Link>
-          <Link className="brief-setting" href="/casal"><BrandIcon name="heart" /><span><b>Nosso espaço</b><small>Convite e progresso do casal</small></span><ChevronRight /></Link>
+          <Link className="brief-setting" href={coupleHref('perfil')}><BrandIcon name="heart" /><span><b>Nosso espaço</b><small>Água, refeições e compras a dois</small></span><ChevronRight /></Link>
           {useFirebaseBackend && <Link className="brief-setting" href="/seguranca"><BrandIcon name="security" /><span><b>Segurança da conta</b><small>Alterar minha senha</small></span><ChevronRight /></Link>}
           <Link className="brief-setting" href="/privacidade"><BrandIcon name="profile" /><span><b>Privacidade</b><small>O que é individual e compartilhado</small></span><ChevronRight /></Link>
           {hydration.userId ? <><button className="brief-setting" onClick={() => void onSignOut()}><LogOut size={22} /><b>Sair da conta</b><ChevronRight /></button></> : <div className="nc-profile-access"><p>Entre para guardar seus registros de água e conectar as duas contas.</p><Link className="nc-primary" href="/login">Entrar na minha conta</Link></div>}

@@ -7,6 +7,7 @@ import { useSpace } from '@/hooks/useSpace';
 import { shareDailyWater, watchSharedWater } from '@/lib/backend/household';
 import { watchDailyWaterTotal } from '@/lib/backend/personal';
 import { useFirebaseBackend } from '@/lib/backend/firebase';
+import { coupleHref, type CoupleOrigin } from '@/lib/couple-navigation';
 
 export const coupleWaterEnabled = useFirebaseBackend && process.env.NEXT_PUBLIC_COUPLE_WATER_ENABLED === 'true';
 
@@ -51,7 +52,7 @@ export function CoupleWaterSync({ day }: { day: Date }) {
   return null;
 }
 
-export function PartnerWaterCard({day,avatar}: {day: Date; avatar: ReactNode}) {
+export function PartnerWaterCard({day,avatar,origin}: {day: Date; avatar: ReactNode; origin?: CoupleOrigin}) {
   const {uid,space,loading,error} = useSpace(coupleWaterEnabled);
   const id = space?.partner ? space.id : undefined;
   const partner = uid && space?.partner ? (space.owner === uid ? space.partner : space.owner) : undefined;
@@ -73,8 +74,11 @@ export function PartnerWaterCard({day,avatar}: {day: Date; avatar: ReactNode}) {
     latest.total === 0 ? 'Sem registros hoje' : formatLitres(latest.total) + ' L';
   const caption = coupleWaterEnabled && key ? 'Total de hoje' : 'Veja como funciona';
 
-  return <Link href="/casal" className="brief-water-card" aria-label={'Meu par: ' + label}>
+  const body = <>
     {avatar}<span className="nc-pair-copy"><b>Meu par</b><strong className="nc-pair-value" aria-live="polite">{label}</strong></span>
     <small className="brief-private-caption">{caption}</small>
-  </Link>;
+  </>;
+  return origin
+    ? <Link href={coupleHref(origin)} className="brief-water-card" aria-label={'Meu par: ' + label}>{body}</Link>
+    : <div className="brief-water-card">{body}</div>;
 }
