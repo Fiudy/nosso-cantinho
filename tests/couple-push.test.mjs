@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { otherMember, validateDevice, safeEndpoint, remainingCooldown, COUPLE_PUSH_PAYLOAD } from '../src/lib/couple-push-policy.ts';
+import { otherMember, validateDevice, safeEndpoint, parseCouplePushKind, couplePushPayload } from '../src/lib/couple-push-policy.ts';
 
 test('only a member of an actual pair can target the other member', () => {
   const pair={owner:'gui',partner:'ana'};
@@ -29,12 +29,23 @@ test('device identity contains only a correctly shaped public key and auth bytes
   assert.equal(validateDevice({endpoint,keys:{p256dh,auth:'short'}}),null);
 });
 
-test('manual reminders have an hour cooldown and never include hydration or account details', () => {
-  const now=5000000;
-  assert.equal(remainingCooldown(null,now),0);
-  assert.equal(remainingCooldown(now,now),3600);
-  assert.equal(remainingCooldown(now-3599500,now),1);
-  assert.equal(remainingCooldown(now-3600000,now),0);
-  assert.equal(COUPLE_PUSH_PAYLOAD.url,'/agua');
-  assert.deepEqual(Object.keys(COUPLE_PUSH_PAYLOAD).sort(),['body','tag','title','url']);
+test('only the two manual notification kinds are accepted without private data or an explicit recipient', () => {
+  assert.equal(parseCouplePushKind({kind:'water'}),'water');
+  assert.equal(parseCouplePushKind({kind:'miss-you'}),'miss-you');
+  for (const payload of [null,{},[],{kind:'constructor'},{kind:'water',uid:'other'},{kind:'miss-you',body:'custom'}]) {
+    assert.equal(parseCouplePushKind(payload),null);
+  }
+});
+
+test('manual notifications have isolated display tags, exact routes and no account details', () => {
+  const water=couplePushPayload('water','a');
+  const affection=couplePushPayload('miss-you','b');
+  assert.equal(water.url,'/agua');
+  assert.equal(affection.url,'/casal');
+  assert.notEqual(water.tag,couplePushPayload('water','b').tag);
+  assert.equal(water.tag,'couple-water-a');
+  assert.equal(affection.tag,'couple-miss-you-b');
+  for (const payload of [water,affection]) {
+    assert.deepEqual(Object.keys(payload).sort(),['body','tag','title','url']);
+  }
 });

@@ -1,13 +1,19 @@
 const providerHosts = new Set(['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'push.services.mozilla.com']);
 const keyPattern = /^[A-Za-z0-9_-]+$/;
-const cooldownMs = 60 * 60 * 1000;
-
-export const COUPLE_PUSH_PAYLOAD = {
-  title: 'Um lembrete do Nosso Cantinho',
-  body: 'Seu par te lembrou de beber água. Que tal um copo agora?',
-  tag: 'couple-water',
-  url: '/agua',
+const couplePushCopy = {
+  water: { title: 'Pausa pra um copo d’água?', body: 'Seu par passou pra te lembrar. Bora fazer uma pausa?', url: '/agua' },
+  'miss-you': { title: 'Bateu saudade por aqui', body: 'Seu par pensou em você e mandou um carinho.', url: '/casal' },
 } as const;
+export type CouplePushKind = keyof typeof couplePushCopy;
+
+export function parseCouplePushKind(payload: unknown): CouplePushKind | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length !== 1 || !('kind' in payload)) return null;
+  return payload.kind === 'water' || payload.kind === 'miss-you' ? payload.kind : null;
+}
+
+export function couplePushPayload(kind: CouplePushKind, notificationId: string) {
+  return { ...couplePushCopy[kind], tag: 'couple-' + kind + '-' + notificationId };
+}
 
 export function otherMember(uid: string, pair?: { owner?: unknown; partner?: unknown }) {
   const owner = pair?.owner;
@@ -34,8 +40,4 @@ export function validateDevice(value: unknown) {
     || Buffer.from(p256dh, 'base64url')[0] !== 4
     || typeof auth !== 'string' || auth.length !== 22 || !keyPattern.test(auth)) return null;
   return { endpoint:value.endpoint, keys:{p256dh,auth} };
-}
-
-export function remainingCooldown(last: number | null, now: number) {
-  return last === null ? 0 : Math.max(0, Math.ceil((last + cooldownMs - now) / 1000));
 }
